@@ -1,11 +1,15 @@
-<!doctype html><html lang=cs><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Hasičské závody</title><style>
-*{box-sizing:border-box}body{font:16px Arial;margin:0;text-align:center;color:#222}main{max-width:800px;margin:auto;padding:16px}h1{color:#21883d}button{font:inherit;cursor:pointer;padding:15px 8px;border:0;border-radius:9px;background:#21883d;color:white}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}table{border-collapse:collapse;width:100%;margin-top:18px}td,th{padding:10px 4px;border-bottom:1px solid #ddd}input{padding:9px;width:100%;margin:5px 0}small{display:block;margin:12px}header{padding:16px}a{color:#1764a0}
-</style><header><h1>HASIČSKÉ ZÁVODY</h1><h2>Výsledky</h2></header><main><div class=grid id=disc></div><section id=view></section></main><script>
-const d={'Běh na 60 m':['Přípravka','Modrá přípravka','Mladší mladší dívky','Mladší starší dívky','Mladší mladší chlapci','Mladší starší chlapci','Starší mladší dívky','Starší starší dívky','Starší mladší chlapci','Starší starší chlapci'],'Běh na 100 m':['Mladší dorostenky','Mladší dorostenci','Střední dorostenky','Střední dorostenci','Starší dorostenky','Starší dorostenci','Ženy','Muži'],'Štafeta 4×60 m':['Mladší','Starší'],'Štafeta 4×100 m':['Dorostenky','Dorostenci','Ženy','Muži'],'Požární útok':['Mladší','Starší','Dorostenky','Dorostenci','Ženy','Muži']};
-const v=document.querySelector('#view');let current='',cat='',timer;
-function b(t,fn){let x=document.createElement('button');x.textContent=t;x.onclick=fn;return x}
-Object.keys(d).forEach(k=>document.querySelector('#disc').append(b(k,()=>{current=k;clearInterval(timer);v.replaceChildren();let h=document.createElement('h2');h.textContent=k;v.append(h);let g=document.createElement('div');g.className='grid';d[k].forEach(c=>g.append(b(c,()=>results(c))));v.append(g)})));
-function seconds(t){t=String(t??'').trim().replace(',','.');if(!/^\d+(\.\d+)?$/.test(t))return Infinity;return Number(t)}
-function rank(rows){return rows.map((r,i)=>({...r,i,t:seconds(r.cas)})).sort((a,b)=>a.t-b.t||a.i-b.i)}
-function results(c){cat=c;clearInterval(timer);v.replaceChildren();let h=document.createElement('h2');h.textContent=current+' – '+c;v.append(h);let note=document.createElement('small');note.textContent='Zkušební data – automatické řazení podle času';v.append(note);let rows=[{jmeno:'Závodník A',cas:'12,45'},{jmeno:'Závodník B',cas:'11,32'},{jmeno:'Závodník C',cas:'NP'}];let table=document.createElement('table');v.append(table);function draw(){table.replaceChildren();let head=table.insertRow();['Pořadí','Jméno','Čas'].forEach(t=>{let th=document.createElement('th');th.textContent=t;head.append(th)});let last=-1,place=0;rank(rows).forEach((r,i)=>{let tr=table.insertRow();let pos='—';if(Number.isFinite(r.t)){if(r.t!==last)place=i+1;last=r.t;pos=place} [pos,r.jmeno,r.cas].forEach(t=>tr.insertCell().textContent=t)})}draw();let p=document.createElement('p');p.textContent='Vyzkoušej změnit čas a přepočítat pořadí:';v.append(p);rows.forEach(r=>{let inp=document.createElement('input');inp.value=r.cas;inp.setAttribute('aria-label',r.jmeno);inp.onchange=()=>{r.cas=inp.value;draw()};v.append(inp)});v.append(b('Přepočítat pořadí',draw))}
-</script></html>
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hasičské závody – Výsledky</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header><h1>HASIČSKÉ ZÁVODY</h1><p>Výsledky</p></header>
+<main id="app"></main>
+<footer>Hasičské závody</footer>
+<script src="assets/app.js"></script>
+</body>
+</html>
