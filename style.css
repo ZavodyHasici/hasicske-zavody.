@@ -7,7 +7,12 @@ main{width:min(900px,calc(100% - 24px));margin:22px auto;min-height:60vh}
 h2,h3{text-align:center}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 button{border:0;border-radius:8px;padding:16px 10px;min-height:68px;color:white;font-size:16px;font-weight:bold;text-align:center;cursor:pointer}
-.green{background:#21883d}.blue{background:#2475c5}.purple{background:#773db5}
+.green{background:#21883d}
+.blue{background:#2475c5}
+.purple{background:#773db5}
+.orange{background:#f39a24;color:#222}
+.lightblue{background:#b9def7;color:#17364b}
+.prep-green{background:#65ad55;color:#17351b}
 .full{grid-column:1/-1}
 .back{background:#eee;color:#222;min-height:42px;margin-bottom:12px}
 table{width:100%;border-collapse:collapse;margin-top:12px}
