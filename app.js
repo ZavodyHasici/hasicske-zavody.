@@ -7,7 +7,7 @@ const disciplines = [
     spreadsheetId: "1Fy6IJQg7VmU2mpLRCd9mEC9Yq9yQpSUSj80Ro2-Kef0",
     cats: [
       ["Přípravka", "Přípravka"],
-      ["Modrá přípravka", "M. přípravka"],
+      ["Modrá přípravka", "M.přípravka"],
       ["Mladší mladší dívky", "Ml.m dívky"],
       ["Mladší starší dívky", "Ml.s dívky"],
       ["Mladší mladší chlapci", "Ml.m chlapci"],
@@ -73,6 +73,7 @@ const disciplines = [
 ];
 
 const app = document.getElementById("app");
+
 let refreshTimer = null;
 let currentViewToken = 0;
 let loading = false;
@@ -98,8 +99,9 @@ function categoryColor(discipline, category) {
       category === "Dorostenky" ||
       category === "Ženy" ||
       category.endsWith("dorostenky")
-    ) return "orange";
-
+    ) {
+      return "orange";
+    }
     return "lightblue";
   }
 
@@ -235,7 +237,10 @@ function extractResults(discipline, rows) {
 
     const surname = isRunner ? getCell(row, 1) : "";
     const firstName = isRunner ? getCell(row, 2) : "";
-    const team = isRunner ? getCell(row, 3) : getCell(row, 1);
+
+    const team = isRunner
+      ? getCell(row, 3)
+      : getCell(row, 1);
 
     const left =
       discipline.id === "utok" ? getCell(row, 2) : "";
@@ -252,6 +257,7 @@ function extractResults(discipline, rows) {
 
   return dataRows.map(row => {
     const startNumber = getCell(row, 0);
+
     const surname = isRunner ? getCell(row, 1) : "";
     const firstName = isRunner ? getCell(row, 2) : "";
 
@@ -337,45 +343,19 @@ function buildResultsTable(discipline, results) {
     .filter(row => Number.isFinite(row.numericTime))
     .sort((a, b) => a.numericTime - b.numericTime);
 
-  const rankByRow = new Map();
-
-  let lastTime = null;
-  let lastRank = null;
-
-  valid.forEach((row, index) => {
-    if (lastTime === null || row.numericTime !== lastTime) {
-      lastRank = index + 1;
-      lastTime = row.numericTime;
-    }
-
-    rankByRow.set(row, lastRank);
-  });
-
   const table = document.createElement("table");
+
+  if (discipline.id === "60" || discipline.id === "100") {
+    table.classList.add("runner-table");
+  }
+
   const head = document.createElement("tr");
 
   const headers = discipline.id === "utok"
-    ? [
-        "Pořadí",
-        "SDH",
-        "Levý proud",
-        "Pravý proud",
-        "Výsledný čas"
-      ]
+    ? ["SDH", "Levý proud", "Pravý proud", "Výsledný čas"]
     : (discipline.id === "60" || discipline.id === "100")
-      ? [
-          "Pořadí",
-          "St. číslo",
-          "Závodník",
-          "SDH",
-          "Výsledný čas"
-        ]
-      : [
-          "Pořadí",
-          "St. číslo",
-          "SDH",
-          "Výsledný čas"
-        ];
+      ? ["St. číslo", "Závodník", "SDH", "Výsledný čas"]
+      : ["St. číslo", "SDH", "Výsledný čas"];
 
   headers.forEach(label => {
     const th = document.createElement("th");
@@ -396,7 +376,6 @@ function buildResultsTable(discipline, results) {
 
     if (discipline.id === "utok") {
       values = [
-        rankByRow.get(row) ?? "—",
         row.team || "—",
         row.left || "—",
         row.right || "—",
@@ -407,7 +386,6 @@ function buildResultsTable(discipline, results) {
       discipline.id === "100"
     ) {
       values = [
-        rankByRow.get(row) ?? "—",
         row.startNumber || "—",
         row.name || "—",
         row.team || "—",
@@ -415,7 +393,6 @@ function buildResultsTable(discipline, results) {
       ];
     } else {
       values = [
-        rankByRow.get(row) ?? "—",
         row.startNumber || "—",
         row.team || "—",
         row.time || "—"
@@ -442,8 +419,8 @@ async function loadResults(
   statusElement,
   contentElement
 ) {
-  // Zamezí souběžnému načítání při pomalejším připojení.
   if (loading) return;
+
   loading = true;
 
   try {
