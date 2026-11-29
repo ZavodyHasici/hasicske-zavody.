@@ -5,16 +5,16 @@ const disciplines = [
     spreadsheetId: "1Fy6IJQg7VmU2mpLRCd9mEC9Yq9yQpSUSj80Ro2-Kef0",
     type: "run",
     categories: [
-      ["Přípravka", "Přípravka"],
-      ["Modrá přípravka", "M.přípravka"],
-      ["Mladší mladší dívky", "Ml.m dívky"],
-      ["Mladší starší dívky", "Ml.s dívky"],
-      ["Mladší mladší chlapci", "Ml.m chlapci"],
-      ["Mladší starší chlapci", "Ml.s chlapci"],
-      ["Starší mladší dívky", "St.m dívky"],
-      ["Starší starší dívky", "St.s dívky"],
-      ["Starší mladší chlapci", "St.m chlapci"],
-      ["Starší starší chlapci", "St.s chlapci"]
+      { label: "Přípravka", gid: "1910584505" },
+      { label: "Modrá přípravka", gid: "0" },
+      { label: "Mladší mladší dívky", gid: "1583156707" },
+      { label: "Mladší starší dívky", gid: "1790530009" },
+      { label: "Mladší mladší chlapci", gid: "103128009" },
+      { label: "Mladší starší chlapci", gid: "296811380" },
+      { label: "Starší mladší dívky", gid: "763596563" },
+      { label: "Starší starší dívky", gid: "924022236" },
+      { label: "Starší mladší chlapci", gid: "1843776056" },
+      { label: "Starší starší chlapci", gid: "1662597781" }
     ]
   },
   {
@@ -22,14 +22,14 @@ const disciplines = [
     spreadsheetId: "1U7mi30op6xKt8YPVeCNUfrRX3stL3cQuPpfrAVOjd6w",
     type: "run",
     categories: [
-      ["Mladší dorostenky", "Ml. dorky"],
-      ["Mladší dorostenci", "Ml. dorci"],
-      ["Střední dorostenky", "Stř. dorky"],
-      ["Střední dorostenci", "Stř. dorci"],
-      ["Starší dorostenky", "St. dorky"],
-      ["Starší dorostenci", "St. dorci"],
-      ["Ženy", "Ženy"],
-      ["Muži", "Muži"]
+      { label: "Mladší dorostenky", sheet: "Ml.dorky" },
+      { label: "Mladší dorostenci", sheet: "Ml.dorci" },
+      { label: "Střední dorostenky", sheet: "Stř.dorky" },
+      { label: "Střední dorostenci", sheet: "Stř.dorci" },
+      { label: "Starší dorostenky", sheet: "St.dorky" },
+      { label: "Starší dorostenci", sheet: "St.dorci" },
+      { label: "Ženy", sheet: "Ženy" },
+      { label: "Muži", sheet: "Muži" }
     ]
   },
   {
@@ -37,8 +37,8 @@ const disciplines = [
     spreadsheetId: "17Aq3d3P1J8WLd5okukjrOjjLe8AazOvYNGLH8EHeRs4",
     type: "relay",
     categories: [
-      ["Mladší", "Mladší"],
-      ["Starší", "Starší"]
+      { label: "Mladší", sheet: "Mladší" },
+      { label: "Starší", sheet: "Starší" }
     ]
   },
   {
@@ -46,10 +46,10 @@ const disciplines = [
     spreadsheetId: "17KXWxpkSAMmmlkonYCD_Pbi5JCaTjyzwii5ycG8Z_VQ",
     type: "relay",
     categories: [
-      ["Dorostenky", "Dorostenky"],
-      ["Dorostenci", "Dorostenci"],
-      ["Ženy", "Ženy"],
-      ["Muži", "Muži"]
+      { label: "Dorostenky", sheet: "Dorostenky" },
+      { label: "Dorostenci", sheet: "Dorostenci" },
+      { label: "Ženy", sheet: "Ženy" },
+      { label: "Muži", sheet: "Muži" }
     ]
   },
   {
@@ -57,17 +57,27 @@ const disciplines = [
     spreadsheetId: "1VkFUjJFAo3lb678dii5EkTbKokOoaWL_7ALtxgj2fv8",
     type: "attack",
     categories: [
-      ["Mladší", "Mladší"],
-      ["Starší", "Starší"],
-      ["Dorostenky", "Dorostenky"],
-      ["Dorostenci", "Dorostenci"],
-      ["Ženy", "Ženy"],
-      ["Muži", "Muži"]
+      { label: "Mladší", sheet: "Mladší" },
+      { label: "Starší", sheet: "Starší" },
+      { label: "Dorostenky", sheet: "Dorostenky" },
+      { label: "Dorostenci", sheet: "Dorostenci" },
+      { label: "Ženy", sheet: "Ženy" },
+      { label: "Muži", sheet: "Muži" }
     ]
   }
 ];
 
 const app = document.getElementById("app");
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
+}
 
 function showHome() {
   app.innerHTML = `
@@ -76,7 +86,7 @@ function showHome() {
       ${disciplines.map((discipline, index) => `
         <button class="${["green", "blue", "purple", "orange", "lightblue"][index]}"
           onclick="showCategories(${index})">
-          ${discipline.name}
+          ${escapeHtml(discipline.name)}
         </button>
       `).join("")}
     </div>
@@ -89,25 +99,32 @@ function showCategories(disciplineIndex) {
 
   app.innerHTML = `
     <button class="back" onclick="showHome()">← Zpět na disciplíny</button>
-    <h2>${discipline.name}</h2>
+    <h2>${escapeHtml(discipline.name)}</h2>
     <div class="grid">
       ${discipline.categories.map((category, index) => `
         <button class="${index % 2 === 0 ? "prep-green" : "green"}"
           onclick="showResults(${disciplineIndex}, ${index})">
-          ${escapeHtml(category[0])}
+          ${escapeHtml(category.label)}
         </button>
       `).join("")}
     </div>
   `;
 }
 
-async function loadSheet(spreadsheetId, sheetName) {
+async function loadSheet(spreadsheetId, category) {
   const url = new URL(
     `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq`
   );
 
   url.searchParams.set("tqx", "out:json");
-  url.searchParams.set("sheet", sheetName);
+
+  // Běh na 60 m používá přesné ID listu (gid).
+  // Ostatní disciplíny zatím používají názvy listů.
+  if (category.gid !== undefined) {
+    url.searchParams.set("gid", category.gid);
+  } else {
+    url.searchParams.set("sheet", category.sheet);
+  }
 
   const response = await fetch(url.toString());
 
@@ -128,7 +145,7 @@ async function loadSheet(spreadsheetId, sheetName) {
   const data = JSON.parse(match[1]);
 
   if (data.status === "error") {
-    throw new Error("Chyba při načítání listu: " + sheetName);
+    throw new Error("Google Sheets vrátil chybu při načítání.");
   }
 
   return (data.table.rows || []).map(row =>
@@ -139,12 +156,13 @@ async function loadSheet(spreadsheetId, sheetName) {
 function parseTime(value) {
   if (value === null || value === undefined) return Infinity;
 
-  let text = String(value).trim();
+  const text = String(value).trim();
 
-  if (!text || text === "-" || text === "—") return Infinity;
+  if (!text || text === "-" || text === "—" || text === "DNF") {
+    return Infinity;
+  }
 
-  text = text.replace(",", ".");
-  const number = Number(text);
+  const number = Number(text.replace(",", "."));
 
   return Number.isFinite(number) && number > 0
     ? number
@@ -183,7 +201,6 @@ function extractResults(rows, type) {
       if (!Number.isFinite(parsedTime)) return;
 
       item = {
-        start: startNumber,
         name: `${surname} ${firstName}`.trim(),
         team,
         time,
@@ -195,11 +212,9 @@ function extractResults(rows, type) {
       const time = row[4];
       const parsedTime = parseTime(time);
 
-      if (!team) return;
-      if (!Number.isFinite(parsedTime)) return;
+      if (!team || !Number.isFinite(parsedTime)) return;
 
       item = {
-        start: startNumber,
         team,
         time,
         parsedTime,
@@ -212,11 +227,9 @@ function extractResults(rows, type) {
       const time = row[4];
       const parsedTime = parseTime(time);
 
-      if (!team) return;
-      if (!Number.isFinite(parsedTime)) return;
+      if (!team || !Number.isFinite(parsedTime)) return;
 
       item = {
-        start: startNumber,
         team,
         left,
         right,
@@ -232,6 +245,12 @@ function extractResults(rows, type) {
   results.sort((a, b) => a.parsedTime - b.parsedTime);
 
   return results;
+}
+
+function getPosition(item, index) {
+  return item.rank && item.rank !== "-"
+    ? item.rank
+    : index + 1;
 }
 
 function renderResults(results, type) {
@@ -257,7 +276,7 @@ function renderResults(results, type) {
         <tbody>
           ${results.map((item, index) => `
             <tr>
-              <td>${index + 1}.</td>
+              <td>${escapeHtml(getPosition(item, index))}.</td>
               <td>${escapeHtml(item.name)}</td>
               <td>${escapeHtml(item.team)}</td>
               <td>${escapeHtml(formatTime(item.time))}</td>
@@ -281,7 +300,7 @@ function renderResults(results, type) {
         <tbody>
           ${results.map((item, index) => `
             <tr>
-              <td>${index + 1}.</td>
+              <td>${escapeHtml(getPosition(item, index))}.</td>
               <td>${escapeHtml(item.team)}</td>
               <td>${escapeHtml(formatTime(item.time))}</td>
             </tr>
@@ -305,7 +324,7 @@ function renderResults(results, type) {
       <tbody>
         ${results.map((item, index) => `
           <tr>
-            <td>${index + 1}.</td>
+            <td>${escapeHtml(getPosition(item, index))}.</td>
             <td>${escapeHtml(item.team)}</td>
             <td>${escapeHtml(item.left)}</td>
             <td>${escapeHtml(item.right)}</td>
@@ -317,36 +336,23 @@ function renderResults(results, type) {
   `;
 }
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, character => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[character]);
-}
-
 async function showResults(disciplineIndex, categoryIndex) {
   const discipline = disciplines[disciplineIndex];
   const category = discipline.categories[categoryIndex];
-
-  const displayName = category[0];
-  const sheetName = category[1];
 
   app.innerHTML = `
     <button class="back" onclick="showCategories(${disciplineIndex})">
       ← Zpět na kategorie
     </button>
     <h2>${escapeHtml(discipline.name)}</h2>
-    <h3>${escapeHtml(displayName)}</h3>
+    <h3>${escapeHtml(category.label)}</h3>
     <p class="note">Načítám výsledky…</p>
   `;
 
   try {
     const rows = await loadSheet(
       discipline.spreadsheetId,
-      sheetName
+      category
     );
 
     const results = extractResults(rows, discipline.type);
@@ -356,7 +362,7 @@ async function showResults(disciplineIndex, categoryIndex) {
         ← Zpět na kategorie
       </button>
       <h2>${escapeHtml(discipline.name)}</h2>
-      <h3>${escapeHtml(displayName)}</h3>
+      <h3>${escapeHtml(category.label)}</h3>
       ${renderResults(results, discipline.type)}
     `;
   } catch (error) {
@@ -365,10 +371,10 @@ async function showResults(disciplineIndex, categoryIndex) {
         ← Zpět na kategorie
       </button>
       <h2>${escapeHtml(discipline.name)}</h2>
-      <h3>${escapeHtml(displayName)}</h3>
+      <h3>${escapeHtml(category.label)}</h3>
       <p class="note">
         Výsledky se nepodařilo načíst.
-        Zkontroluj sdílení tabulky a název listu.
+        Zkontroluj sdílení tabulky.
       </p>
       <p class="note">${escapeHtml(error.message)}</p>
     `;
