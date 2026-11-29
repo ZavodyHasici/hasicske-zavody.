@@ -93,8 +93,12 @@ function categoryColor(discipline, category) {
   }
 
   if (discipline.id === "100" || discipline.id === "4x100") {
-    if (category === "Dorostenky" || category === "Ženy" ||
-        category.endsWith("dorostenky")) return "orange";
+    if (
+      category === "Dorostenky" ||
+      category === "Ženy" ||
+      category.endsWith("dorostenky")
+    ) return "orange";
+
     return "lightblue";
   }
 
@@ -145,6 +149,7 @@ function showHome() {
 function showCategories(discipline) {
   stopAutoRefresh();
   currentViewToken++;
+
   app.replaceChildren(
     makeButton("← Zpět na disciplíny", "back", showHome)
   );
@@ -170,29 +175,41 @@ function showCategories(discipline) {
 
 function cellText(cell) {
   if (!cell) return "";
-  const value = cell.f !== undefined && cell.f !== null ? cell.f : cell.v;
-  return value === undefined || value === null ? "" : String(value).trim();
-}
 
-function normalizeText(value) {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[.\s_-]+/g, "");
+  const value =
+    cell.f !== undefined && cell.f !== null
+      ? cell.f
+      : cell.v;
+
+  return value === undefined || value === null
+    ? ""
+    : String(value).trim();
 }
 
 function parseTime(value) {
   if (value === null || value === undefined) return Infinity;
-  const text = String(value).trim().replace(/\s/g, "").replace(",", ".");
-  if (!text || text === "-" || text === "—") return Infinity;
+
+  const text = String(value)
+    .trim()
+    .replace(/\s/g, "")
+    .replace(",", ".");
+
+  if (!text || text === "-" || text === "—") {
+    return Infinity;
+  }
 
   const number = Number(text);
-  return Number.isFinite(number) && number > 0 ? number : Infinity;
+
+  return Number.isFinite(number) && number > 0
+    ? number
+    : Infinity;
 }
 
 function formatTime(value) {
-  if (value === null || value === undefined || value === "") return "—";
+  if (value === null || value === undefined || value === "") {
+    return "—";
+  }
+
   return String(value).trim();
 }
 
@@ -200,36 +217,38 @@ function getCell(row, index) {
   return cellText(row.c && row.c[index]);
 }
 
-function findHeaderRow(rows) {
-  return rows.findIndex(row => {
-    const cells = (row.c || []).map(cellText).map(normalizeText);
-    return cells.some(value => value === "stcislo" || value === "startovnicislo");
-  });
-}
-
 function extractResults(discipline, rows) {
-  const headerIndex = findHeaderRow(rows);
-  if (headerIndex < 0) {
-    throw new Error("V tabulce se nepodařilo najít řádek se záhlavím „St.číslo“.");
-  }
+  const isRunner =
+    discipline.id === "60" || discipline.id === "100";
 
-  const isRunner = discipline.id === "60" || discipline.id === "100";
   const timeColumn = isRunner ? 6 : 4;
 
-  return rows.slice(headerIndex + 1).map(row => {
+  // Vybereme pouze skutečné závodní záznamy.
+  // Startovní číslo musí být v prvním sloupci.
+  const dataRows = rows.filter(row => {
+    const value = getCell(row, 0).replace(",", ".");
+
+    return value !== "" &&
+      Number.isFinite(Number(value)) &&
+      Number(value) > 0;
+  });
+
+  return dataRows.map(row => {
     const startNumber = getCell(row, 0);
     const surname = isRunner ? getCell(row, 1) : "";
     const firstName = isRunner ? getCell(row, 2) : "";
-    const team = isRunner ? getCell(row, 3) : getCell(row, 1);
-    const left = discipline.id === "utok" ? getCell(row, 2) : "";
-    const right = discipline.id === "utok" ? getCell(row, 3) : "";
+
+    const team = isRunner
+      ? getCell(row, 3)
+      : getCell(row, 1);
+
+    const left =
+      discipline.id === "utok" ? getCell(row, 2) : "";
+
+    const right =
+      discipline.id === "utok" ? getCell(row, 3) : "";
+
     const time = getCell(row, timeColumn);
-
-    const hasAnyData = [
-      startNumber, surname, firstName, team, left, right, time
-    ].some(value => value !== "");
-
-    if (!hasAnyData) return null;
 
     return {
       startNumber,
@@ -240,41 +259,60 @@ function extractResults(discipline, rows) {
       time: formatTime(time),
       numericTime: parseTime(time)
     };
-  }).filter(Boolean);
+  });
 }
 
 async function fetchSheet(discipline, sheetName) {
   const url = new URL(
     `https://docs.google.com/spreadsheets/d/${discipline.spreadsheetId}/gviz/tq`
   );
+
   url.searchParams.set("tqx", "out:json");
   url.searchParams.set("sheet", sheetName);
 
-  const response = await fetch(url.toString(), { cache: "no-store" });
+  const response = await fetch(url.toString(), {
+    cache: "no-store"
+  });
 
   if (!response.ok) {
-    throw new Error(`Google Tabulka vrátila chybu HTTP ${response.status}.`);
+    throw new Error(
+      `Google Tabulka vrátila chybu HTTP ${response.status}.`
+    );
   }
 
   const raw = await response.text();
+
   const firstBrace = raw.indexOf("{");
   const lastBrace = raw.lastIndexOf("}");
 
   if (firstBrace < 0 || lastBrace <= firstBrace) {
-    throw new Error("Google Tabulka nevrátila očekávaná data. Zkontroluj veřejné sdílení.");
+    throw new Error(
+      "Google Tabulka nevrátila očekávaná data. Zkontroluj veřejné sdílení."
+    );
   }
 
-  const payload = JSON.parse(raw.slice(firstBrace, lastBrace + 1));
+  const payload = JSON.parse(
+    raw.slice(firstBrace, lastBrace + 1)
+  );
 
   if (payload.status === "error") {
     const message = payload.errors
       ?.map(error => error.detailed_message || error.message)
-      .filter(Boolean).join(" ");
+      .filter(Boolean)
+      .join(" ");
 
-    throw new Error(message || "Google Tabulka oznámila chybu při načítání.");
+    throw new Error(
+      message || "Google Tabulka oznámila chybu při načítání."
+    );
   }
 
-  return payload.table?.rows || [];
+  if (!payload.table || !Array.isArray(payload.table.rows)) {
+    throw new Error(
+      "Google Tabulka neobsahuje žádné čitelné řádky."
+    );
+  }
+
+  return payload.table.rows;
 }
 
 function buildResultsTable(discipline, results) {
@@ -283,6 +321,7 @@ function buildResultsTable(discipline, results) {
     .sort((a, b) => a.numericTime - b.numericTime);
 
   const rankByRow = new Map();
+
   let lastTime = null;
   let lastRank = null;
 
@@ -291,6 +330,7 @@ function buildResultsTable(discipline, results) {
       lastRank = index + 1;
       lastTime = row.numericTime;
     }
+
     rankByRow.set(row, lastRank);
   });
 
@@ -298,10 +338,27 @@ function buildResultsTable(discipline, results) {
   const head = document.createElement("tr");
 
   const headers = discipline.id === "utok"
-    ? ["Pořadí", "SDH", "Levý proud", "Pravý proud", "Výsledný čas"]
+    ? [
+        "Pořadí",
+        "SDH",
+        "Levý proud",
+        "Pravý proud",
+        "Výsledný čas"
+      ]
     : (discipline.id === "60" || discipline.id === "100")
-      ? ["Pořadí", "St. číslo", "Závodník", "SDH", "Výsledný čas"]
-      : ["Pořadí", "St. číslo", "SDH", "Výsledný čas"];
+      ? [
+          "Pořadí",
+          "St. číslo",
+          "Závodník",
+          "SDH",
+          "Výsledný čas"
+        ]
+      : [
+          "Pořadí",
+          "St. číslo",
+          "SDH",
+          "Výsledný čas"
+        ];
 
   headers.forEach(label => {
     const th = document.createElement("th");
@@ -328,7 +385,10 @@ function buildResultsTable(discipline, results) {
         row.right || "—",
         row.time || "—"
       ];
-    } else if (discipline.id === "60" || discipline.id === "100") {
+    } else if (
+      discipline.id === "60" ||
+      discipline.id === "100"
+    ) {
       values = [
         rankByRow.get(row) ?? "—",
         row.startNumber || "—",
@@ -358,9 +418,16 @@ function buildResultsTable(discipline, results) {
 }
 
 async function loadResults(
-  discipline, category, sheetName, token, statusElement, contentElement
+  discipline,
+  category,
+  sheetName,
+  token,
+  statusElement,
+  contentElement
 ) {
-  statusElement.textContent = "Načítám výsledky z Google Tabulky…";
+  statusElement.textContent =
+    "Načítám výsledky z Google Tabulky…";
+
   contentElement.replaceChildren();
 
   try {
@@ -375,13 +442,17 @@ async function loadResults(
     } else {
       statusElement.textContent =
         `Načteno ${results.length} záznamů. Aktualizace probíhá automaticky každou minutu.`;
-      contentElement.append(buildResultsTable(discipline, results));
+
+      contentElement.append(
+        buildResultsTable(discipline, results)
+      );
     }
 
     const updated = document.createElement("p");
     updated.className = "note";
     updated.textContent =
       `Poslední načtení: ${new Date().toLocaleTimeString("cs-CZ")}`;
+
     contentElement.append(updated);
 
   } catch (error) {
@@ -394,10 +465,15 @@ async function loadResults(
 
 function showResults(discipline, category, sheetName) {
   stopAutoRefresh();
+
   const token = ++currentViewToken;
 
   app.replaceChildren(
-    makeButton("← Kategorie", "back", () => showCategories(discipline))
+    makeButton(
+      "← Kategorie",
+      "back",
+      () => showCategories(discipline)
+    )
   );
 
   const heading = document.createElement("h2");
@@ -412,16 +488,45 @@ function showResults(discipline, category, sheetName) {
 
   const content = document.createElement("div");
 
-  const refresh = makeButton("↻ Aktualizovat výsledky", "back", () => {
-    loadResults(discipline, category, sheetName, token, status, content);
-  });
+  const refresh = makeButton(
+    "↻ Aktualizovat výsledky",
+    "back",
+    () => loadResults(
+      discipline,
+      category,
+      sheetName,
+      token,
+      status,
+      content
+    )
+  );
 
-  app.append(heading, subheading, refresh, status, content);
+  app.append(
+    heading,
+    subheading,
+    refresh,
+    status,
+    content
+  );
 
-  loadResults(discipline, category, sheetName, token, status, content);
+  loadResults(
+    discipline,
+    category,
+    sheetName,
+    token,
+    status,
+    content
+  );
 
   refreshTimer = setInterval(() => {
-    loadResults(discipline, category, sheetName, token, status, content);
+    loadResults(
+      discipline,
+      category,
+      sheetName,
+      token,
+      status,
+      content
+    );
   }, 60000);
 }
 
