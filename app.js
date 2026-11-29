@@ -69,7 +69,7 @@ const disciplines = [
 
 const app = document.getElementById("app");
 
-const REFRESH_INTERVAL = 10000;
+const REFRESH_INTERVAL = 5000;
 
 let refreshTimer = null;
 let currentDiscipline = null;
@@ -86,7 +86,6 @@ function escapeHtml(value) {
   })[character]);
 }
 
-// Zpracování CSV.
 function parseCsv(text) {
   const rows = [];
   let row = [];
@@ -139,7 +138,6 @@ function parseCsv(text) {
   return rows;
 }
 
-// Načtení běhu na 60 m přes CSV.
 async function loadCsvSheet(spreadsheetId, gid) {
   const url = new URL(
     `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export`
@@ -147,6 +145,7 @@ async function loadCsvSheet(spreadsheetId, gid) {
 
   url.searchParams.set("format", "csv");
   url.searchParams.set("gid", gid);
+  url.searchParams.set("_", Date.now().toString());
 
   const response = await fetch(url.toString(), {
     cache: "no-store"
@@ -170,7 +169,6 @@ async function loadCsvSheet(spreadsheetId, gid) {
   return parseCsv(text);
 }
 
-// Načtení ostatních disciplín.
 async function loadGvizSheet(spreadsheetId, category) {
   const url = new URL(
     `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq`
@@ -178,6 +176,7 @@ async function loadGvizSheet(spreadsheetId, category) {
 
   url.searchParams.set("tqx", "out:json");
   url.searchParams.set("sheet", category.sheet);
+  url.searchParams.set("_", Date.now().toString());
 
   const response = await fetch(url.toString(), {
     cache: "no-store"
@@ -454,7 +453,6 @@ function renderResults(results, type) {
   `;
 }
 
-// Zastavení automatické aktualizace.
 function stopAutoRefresh() {
   if (refreshTimer) {
     clearInterval(refreshTimer);
@@ -462,7 +460,6 @@ function stopAutoRefresh() {
   }
 }
 
-// Načtení a zobrazení výsledků.
 async function refreshResults() {
   if (
     currentDiscipline === null ||
@@ -486,7 +483,6 @@ async function refreshResults() {
       category
     );
 
-    // Kontrola, jestli uživatel mezitím nepřešel jinam.
     if (
       currentDiscipline !== disciplineIndex ||
       currentCategory !== categoryIndex
@@ -504,13 +500,11 @@ async function refreshResults() {
       <h3>${escapeHtml(category.label)}</h3>
       ${renderResults(results, discipline.type)}
       <p class="note">
-        Automatická aktualizace každých 10 sekund.
+        Automatická aktualizace každých 5 sekund.
       </p>
     `;
   } catch (error) {
     console.error("Chyba aktualizace výsledků:", error);
-
-    // Při chybě ponecháme poslední zobrazené výsledky.
   } finally {
     loadingResults = false;
   }
@@ -536,7 +530,6 @@ async function showResults(disciplineIndex, categoryIndex) {
 
   await refreshResults();
 
-  // Automatické obnovení každých 10 sekund.
   refreshTimer = setInterval(() => {
     refreshResults();
   }, REFRESH_INTERVAL);
