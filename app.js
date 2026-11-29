@@ -75,6 +75,7 @@ const disciplines = [
 const app = document.getElementById("app");
 let refreshTimer = null;
 let currentViewToken = 0;
+let loading = false;
 
 function makeButton(label, cls, fn) {
   const button = document.createElement("button");
@@ -223,14 +224,30 @@ function extractResults(discipline, rows) {
 
   const timeColumn = isRunner ? 6 : 4;
 
-  // Vybereme pouze skutečné závodní záznamy.
-  // Startovní číslo musí být v prvním sloupci.
   const dataRows = rows.filter(row => {
-    const value = getCell(row, 0).replace(",", ".");
+    const startNumber = getCell(row, 0);
+    const normalizedNumber = startNumber.replace(",", ".");
 
-    return value !== "" &&
-      Number.isFinite(Number(value)) &&
-      Number(value) > 0;
+    const hasStartNumber =
+      normalizedNumber !== "" &&
+      Number.isFinite(Number(normalizedNumber)) &&
+      Number(normalizedNumber) > 0;
+
+    const surname = isRunner ? getCell(row, 1) : "";
+    const firstName = isRunner ? getCell(row, 2) : "";
+    const team = isRunner ? getCell(row, 3) : getCell(row, 1);
+
+    const left =
+      discipline.id === "utok" ? getCell(row, 2) : "";
+
+    const right =
+      discipline.id === "utok" ? getCell(row, 3) : "";
+
+    const hasCompetitor = isRunner
+      ? Boolean(surname || firstName || team)
+      : Boolean(team || left || right);
+
+    return hasStartNumber && hasCompetitor;
   });
 
   return dataRows.map(row => {
@@ -425,23 +442,27 @@ async function loadResults(
   statusElement,
   contentElement
 ) {
-  statusElement.textContent =
-    "Načítám výsledky z Google Tabulky…";
-
-  contentElement.replaceChildren();
+  // Zamezí souběžnému načítání při pomalejším připojení.
+  if (loading) return;
+  loading = true;
 
   try {
+    statusElement.textContent =
+      "Načítám výsledky z Google Tabulky…";
+
     const rawRows = await fetchSheet(discipline, sheetName);
     const results = extractResults(discipline, rawRows);
 
     if (token !== currentViewToken) return;
 
+    contentElement.replaceChildren();
+
     if (results.length === 0) {
       statusElement.textContent =
-        "V této kategorii zatím nejsou vyplněné žádné výsledky.";
+        "V této kategorii zatím nejsou přihlášení žádní soutěžící.";
     } else {
       statusElement.textContent =
-        `Načteno ${results.length} záznamů. Aktualizace probíhá automaticky každou minutu.`;
+        `Načteno ${results.length} soutěžících. Automatická aktualizace každých 5 sekund.`;
 
       contentElement.append(
         buildResultsTable(discipline, results)
@@ -460,6 +481,9 @@ async function loadResults(
 
     statusElement.textContent =
       `Výsledky se nepodařilo načíst: ${error.message} Zkontroluj, zda je tabulka sdílená jako „Kdokoli s odkazem – Čtenář“.`;
+
+  } finally {
+    loading = false;
   }
 }
 
@@ -527,7 +551,7 @@ function showResults(discipline, category, sheetName) {
       status,
       content
     );
-  }, 60000);
+  }, 5000);
 }
 
 showHome();
