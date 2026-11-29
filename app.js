@@ -151,6 +151,7 @@ function showHome() {
 function showCategories(discipline) {
   stopAutoRefresh();
   currentViewToken++;
+
   app.replaceChildren(
     makeButton("← Zpět na disciplíny", "back", showHome)
   );
@@ -201,17 +202,10 @@ function parseTime(value) {
 
   const number = Number(text);
 
+  // Nula ani záporný čas nejsou platným výsledkem.
   return Number.isFinite(number) && number > 0
     ? number
     : Infinity;
-}
-
-function formatTime(value) {
-  if (value === null || value === undefined || value === "") {
-    return "—";
-  }
-
-  return String(value).trim();
 }
 
 function getCell(row, index) {
@@ -224,61 +218,54 @@ function extractResults(discipline, rows) {
 
   const timeColumn = isRunner ? 6 : 4;
 
-  const dataRows = rows.filter(row => {
-    const startNumber = getCell(row, 0).replace(",", ".");
+  return rows
+    .map(row => {
+      const startNumber = getCell(row, 0);
 
-    const hasStartNumber =
-      startNumber !== "" &&
-      Number.isFinite(Number(startNumber)) &&
-      Number(startNumber) > 0;
+      const surname = isRunner ? getCell(row, 1) : "";
+      const firstName = isRunner ? getCell(row, 2) : "";
 
-    const surname = isRunner ? getCell(row, 1) : "";
-    const firstName = isRunner ? getCell(row, 2) : "";
+      const team = isRunner
+        ? getCell(row, 3)
+        : getCell(row, 1);
 
-    const team = isRunner
-      ? getCell(row, 3)
-      : getCell(row, 1);
+      const left =
+        discipline.id === "utok" ? getCell(row, 2) : "";
 
-    const left =
-      discipline.id === "utok" ? getCell(row, 2) : "";
+      const right =
+        discipline.id === "utok" ? getCell(row, 3) : "";
 
-    const right =
-      discipline.id === "utok" ? getCell(row, 3) : "";
+      const time = getCell(row, timeColumn);
 
-    const hasCompetitor = isRunner
-      ? Boolean(surname || firstName || team)
-      : Boolean(team || left || right);
+      const numericStart = Number(startNumber.replace(",", "."));
+      const numericTime = parseTime(time);
 
-    return hasStartNumber && hasCompetitor;
-  });
+      const hasStartNumber =
+        startNumber !== "" &&
+        Number.isFinite(numericStart) &&
+        numericStart > 0;
 
-  return dataRows.map(row => {
-    const startNumber = getCell(row, 0);
-    const surname = isRunner ? getCell(row, 1) : "";
-    const firstName = isRunner ? getCell(row, 2) : "";
+      const hasCompetitor = isRunner
+        ? Boolean(surname || firstName || team)
+        : Boolean(team || left || right);
 
-    const team = isRunner
-      ? getCell(row, 3)
-      : getCell(row, 1);
-
-    const left =
-      discipline.id === "utok" ? getCell(row, 2) : "";
-
-    const right =
-      discipline.id === "utok" ? getCell(row, 3) : "";
-
-    const time = getCell(row, timeColumn);
-
-    return {
-      startNumber,
-      name: [surname, firstName].filter(Boolean).join(" "),
-      team,
-      left,
-      right,
-      time: formatTime(time),
-      numericTime: parseTime(time)
-    };
-  });
+      return {
+        startNumber,
+        name: [surname, firstName].filter(Boolean).join(" "),
+        team,
+        left,
+        right,
+        time,
+        numericTime,
+        hasStartNumber,
+        hasCompetitor
+      };
+    })
+    .filter(row =>
+      row.hasStartNumber &&
+      row.hasCompetitor &&
+      Number.isFinite(row.numericTime)
+    );
 }
 
 async function fetchSheet(discipline, sheetName) {
@@ -334,9 +321,9 @@ async function fetchSheet(discipline, sheetName) {
 }
 
 function buildResultsTable(discipline, results) {
-  const valid = results
-    .filter(row => Number.isFinite(row.numericTime))
-    .sort((a, b) => a.numericTime - b.numericTime);
+  const sorted = results.sort(
+    (a, b) => a.numericTime - b.numericTime
+  );
 
   const table = document.createElement("table");
 
@@ -360,14 +347,8 @@ function buildResultsTable(discipline, results) {
 
   table.append(head);
 
-  const sorted = [
-    ...valid,
-    ...results.filter(row => !Number.isFinite(row.numericTime))
-  ];
-
   sorted.forEach(row => {
     const tr = document.createElement("tr");
-
     let values;
 
     if (discipline.id === "utok") {
@@ -432,10 +413,10 @@ async function loadResults(
 
     if (results.length === 0) {
       statusElement.textContent =
-        "V této kategorii zatím nejsou přihlášení žádní soutěžící.";
+        "V této kategorii zatím nejsou žádné naměřené výsledky.";
     } else {
       statusElement.textContent =
-        `Načteno ${results.length} soutěžících. Automatická aktualizace každých 5 sekund.`;
+        `Načteno ${results.length} výsledků. Automatická aktualizace každých 5 sekund.`;
 
       contentElement.append(
         buildResultsTable(discipline, results)
