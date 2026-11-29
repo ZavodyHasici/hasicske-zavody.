@@ -275,6 +275,9 @@ async function fetchSheet(discipline, sheetName) {
   url.searchParams.set("tqx", "out:json");
   url.searchParams.set("sheet", sheetName);
 
+  // Každé načtení používá přesný název listu.
+  url.searchParams.set("headers", "0");
+
   const response = await fetch(url.toString(), {
     cache: "no-store"
   });
@@ -306,13 +309,13 @@ async function fetchSheet(discipline, sheetName) {
       .join(" ");
 
     throw new Error(
-      message || "Google Tabulka oznámila chybu při načítání."
+      message || `Nepodařilo se načíst list ${sheetName}.`
     );
   }
 
   if (!payload.table || !Array.isArray(payload.table.rows)) {
     throw new Error(
-      "Google Tabulka neobsahuje žádné čitelné řádky."
+      `List ${sheetName} neobsahuje čitelné řádky.`
     );
   }
 
@@ -320,7 +323,7 @@ async function fetchSheet(discipline, sheetName) {
 }
 
 function buildResultsTable(discipline, results) {
-  const sorted = results.sort(
+  const sorted = [...results].sort(
     (a, b) => a.numericTime - b.numericTime
   );
 
@@ -401,7 +404,7 @@ async function loadResults(
 
   try {
     statusElement.textContent =
-      "Načítám výsledky z Google Tabulky…";
+      `Načítám kategorii ${category} z listu ${sheetName}…`;
 
     const rawRows = await fetchSheet(discipline, sheetName);
     const results = extractResults(discipline, rawRows);
@@ -433,8 +436,7 @@ async function loadResults(
     if (token !== currentViewToken) return;
 
     statusElement.textContent =
-      `Výsledky se nepodařilo načíst: ${error.message} Zkontroluj sdílení tabulky jako „Kdokoli s odkazem – Čtenář“.`;
-
+      `Výsledky se nepodařilo načíst: ${error.message}`;
   } finally {
     if (loadingToken === token) {
       loadingToken = null;
