@@ -74,7 +74,7 @@ const REFRESH_INTERVAL = 5000;
 let refreshTimer = null;
 let currentDiscipline = null;
 let currentCategory = null;
-let loadingResults = false;
+let refreshVersion = 0;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -86,6 +86,7 @@ function escapeHtml(value) {
   })[character]);
 }
 
+// Zpracování CSV.
 function parseCsv(text) {
   const rows = [];
   let row = [];
@@ -138,6 +139,7 @@ function parseCsv(text) {
   return rows;
 }
 
+// Načtení běhu na 60 m přes CSV.
 async function loadCsvSheet(spreadsheetId, gid) {
   const url = new URL(
     `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export`
@@ -169,6 +171,7 @@ async function loadCsvSheet(spreadsheetId, gid) {
   return parseCsv(text);
 }
 
+// Načtení ostatních disciplín.
 async function loadGvizSheet(spreadsheetId, category) {
   const url = new URL(
     `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq`
@@ -453,18 +456,22 @@ function renderResults(results, type) {
   `;
 }
 
+// Zastavení automatické aktualizace.
 function stopAutoRefresh() {
+  refreshVersion++;
+
   if (refreshTimer) {
-    clearInterval(refreshTimer);
+    clearTimeout(refreshTimer);
     refreshTimer = null;
   }
 }
 
-async function refreshResults() {
+// Načtení výsledků a naplánování další aktualizace.
+async function refreshResults(version) {
   if (
+    version !== refreshVersion ||
     currentDiscipline === null ||
-    currentCategory === null ||
-    loadingResults
+    currentCategory === null
   ) {
     return;
   }
@@ -475,8 +482,6 @@ async function refreshResults() {
   const discipline = disciplines[disciplineIndex];
   const category = discipline.categories[categoryIndex];
 
-  loadingResults = true;
-
   try {
     const rows = await loadSheet(
       discipline.spreadsheetId,
@@ -484,6 +489,7 @@ async function refreshResults() {
     );
 
     if (
+      version !== refreshVersion ||
       currentDiscipline !== disciplineIndex ||
       currentCategory !== categoryIndex
     ) {
@@ -506,15 +512,21 @@ async function refreshResults() {
   } catch (error) {
     console.error("Chyba aktualizace výsledků:", error);
   } finally {
-    loadingResults = false;
+    if (version === refreshVersion) {
+      refreshTimer = setTimeout(() => {
+        refreshResults(version);
+      }, REFRESH_INTERVAL);
+    }
   }
 }
 
-async function showResults(disciplineIndex, categoryIndex) {
+function showResults(disciplineIndex, categoryIndex) {
   stopAutoRefresh();
 
   currentDiscipline = disciplineIndex;
   currentCategory = categoryIndex;
+
+  const version = refreshVersion;
 
   const discipline = disciplines[disciplineIndex];
   const category = discipline.categories[categoryIndex];
@@ -528,11 +540,7 @@ async function showResults(disciplineIndex, categoryIndex) {
     <p class="note">Načítám výsledky…</p>
   `;
 
-  await refreshResults();
-
-  refreshTimer = setInterval(() => {
-    refreshResults();
-  }, REFRESH_INTERVAL);
+  refreshResults(version);
 }
 
 showHome();
