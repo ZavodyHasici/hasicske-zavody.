@@ -79,54 +79,103 @@ function escapeHtml(value) {
   })[character]);
 }
 
-function showHome() {
-  app.innerHTML = `
-    <h2>Vyber disciplínu</h2>
-    <div class="grid">
-      ${disciplines.map((discipline, index) => `
-        <button class="${["green", "blue", "purple", "orange", "lightblue"][index]}"
-          onclick="showCategories(${index})">
-          ${escapeHtml(discipline.name)}
-        </button>
-      `).join("")}
-    </div>
-    <p class="note">Výsledky se načítají přímo z výsledkových tabulek.</p>
-  `;
+// Převede CSV text na řádky a sloupce.
+// Správně zpracuje také uvozovky a čárky uvnitř buněk.
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let insideQuotes = false;
+
+  text = text.replace(/^\uFEFF/, "");
+
+  for (let i = 0; i < text.length; i++) {
+    const character = text[i];
+    const nextCharacter = text[i + 1];
+
+    if (character === '"') {
+      if (insideQuotes && nextCharacter === '"') {
+        cell += '"';
+        i++;
+      } else {
+        insideQuotes = !insideQuotes;
+      }
+    } else if (character === "," && !insideQuotes) {
+      row.push(cell);
+      cell = "";
+    } else if (
+      (character === "\n" || character === "\r") &&
+      !insideQuotes
+    ) {
+      if (character === "\r" && nextCharacter === "\n") {
+        i++;
+      }
+
+      row.push(cell);
+
+      if (row.some(value => value.trim() !== "")) {
+        rows.push(row);
+      }
+
+      row = [];
+      cell = "";
+    } else {
+      cell += character;
+    }
+  }
+
+  row.push(cell);
+
+  if (row.some(value => value.trim() !== "")) {
+    rows.push(row);
+  }
+
+  return rows;
 }
 
-function showCategories(disciplineIndex) {
-  const discipline = disciplines[disciplineIndex];
+// Načtení CSV exportu konkrétního listu podle GID.
+async function loadCsvSheet(spreadsheetId, gid) {
+  const url = new URL(
+    `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export`
+  );
 
-  app.innerHTML = `
-    <button class="back" onclick="showHome()">← Zpět na disciplíny</button>
-    <h2>${escapeHtml(discipline.name)}</h2>
-    <div class="grid">
-      ${discipline.categories.map((category, index) => `
-        <button class="${index % 2 === 0 ? "prep-green" : "green"}"
-          onclick="showResults(${disciplineIndex}, ${index})">
-          ${escapeHtml(category.label)}
-        </button>
-      `).join("")}
-    </div>
-  `;
+  url.searchParams.set("format", "csv");
+  url.searchParams.set("gid", gid);
+
+  const response = await fetch(url.toString(), {
+    cache: "no-store"
+  });
+
+  if (!response.ok) {
+    throw new Error("CSV tabulku se nepodařilo načíst.");
+  }
+
+  const text = await response.text();
+
+  if (
+    text.includes("<html") ||
+    text.includes("accounts.google.com")
+  ) {
+    throw new Error(
+      "Google nevrátil CSV data. Zkontroluj sdílení tabulky."
+    );
+  }
+
+  return parseCsv(text);
 }
 
-async function loadSheet(spreadsheetId, category) {
+// Načtení ostatních listů přes Google Visualization API.
+async function loadGvizSheet(spreadsheetId, category) {
   const url = new URL(
     `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq`
   );
 
   url.searchParams.set("tqx", "out:json");
+  url.searchParams.set("sheet", category.sheet);
 
-  // Běh na 60 m používá přesné ID listu (gid).
-  // Ostatní disciplíny zatím používají názvy listů.
-  if (category.gid !== undefined) {
-    url.searchParams.set("gid", category.gid);
-  } else {
-    url.searchParams.set("sheet", category.sheet);
-  }
-
-  const response = await fetch(url.toString());
+  const response = await fetch(url.toString(), {
+    cache: "no-store"
+  });
 
   if (!response.ok) {
     throw new Error("Tabulku se nepodařilo načíst.");
@@ -153,12 +202,26 @@ async function loadSheet(spreadsheetId, category) {
   );
 }
 
+// Hlavní funkce pro načítání tabulek.
+async function loadSheet(spreadsheetId, category) {
+  if (category.gid !== undefined) {
+    return loadCsvSheet(spreadsheetId, category.gid);
+  }
+
+  return loadGvizSheet(spreadsheetId, category);
+}
+
 function parseTime(value) {
   if (value === null || value === undefined) return Infinity;
 
   const text = String(value).trim();
 
-  if (!text || text === "-" || text === "—" || text === "DNF") {
+  if (
+    !text ||
+    text === "-" ||
+    text === "—" ||
+    text.toUpperCase() === "DNF"
+  ) {
     return Infinity;
   }
 
@@ -170,7 +233,9 @@ function parseTime(value) {
 }
 
 function formatTime(value) {
-  if (value === null || value === undefined || value === "") return "";
+  if (value === null || value === undefined || value === "") {
+    return "";
+  }
 
   if (typeof value === "number") {
     return value.toFixed(2).replace(".", ",");
@@ -184,8 +249,11 @@ function extractResults(rows, type) {
 
   rows.forEach(row => {
     const startNumber = row[0];
-    const start = Number(String(startNumber).replace(",", "."));
+    const start = Number(
+      String(startNumber).trim().replace(",", ".")
+    );
 
+    // Přeskočíme nadpisy, hlavičky a prázdné řádky.
     if (!Number.isFinite(start) || start <= 0) return;
 
     let item;
@@ -251,6 +319,42 @@ function getPosition(item, index) {
   return item.rank && item.rank !== "-"
     ? item.rank
     : index + 1;
+}
+
+function showHome() {
+  app.innerHTML = `
+    <h2>Vyber disciplínu</h2>
+    <div class="grid">
+      ${disciplines.map((discipline, index) => `
+        <button class="${["green", "blue", "purple", "orange", "lightblue"][index]}"
+          onclick="showCategories(${index})">
+          ${escapeHtml(discipline.name)}
+        </button>
+      `).join("")}
+    </div>
+    <p class="note">
+      Výsledky se načítají přímo z výsledkových tabulek.
+    </p>
+  `;
+}
+
+function showCategories(disciplineIndex) {
+  const discipline = disciplines[disciplineIndex];
+
+  app.innerHTML = `
+    <button class="back" onclick="showHome()">
+      ← Zpět na disciplíny
+    </button>
+    <h2>${escapeHtml(discipline.name)}</h2>
+    <div class="grid">
+      ${discipline.categories.map((category, index) => `
+        <button class="${index % 2 === 0 ? "prep-green" : "green"}"
+          onclick="showResults(${disciplineIndex}, ${index})">
+          ${escapeHtml(category.label)}
+        </button>
+      `).join("")}
+    </div>
+  `;
 }
 
 function renderResults(results, type) {
