@@ -7,14 +7,14 @@ const disciplines = [
     categories: [
       ["Přípravka", "Přípravka"],
       ["Modrá přípravka", "M.přípravka"],
-      ["Ml.dívky m", "Ml.m dívky"],
-      ["Ml.dívky s", "Ml.s dívky"],
-      ["Ml.chlapci m", "Ml.m chlapci"],
-      ["Ml.chlapci s", "Ml.s chlapci"],
-      ["St.dívky m", "St.m dívky"],
-      ["St.dívky s", "St.s dívky"],
-      ["St.chlapci m", "St.m chlapci"],
-      ["St.chlapci s", "St.s chlapci"]
+      ["Mladší mladší dívky", "Ml.m dívky"],
+      ["Mladší starší dívky", "Ml.s dívky"],
+      ["Mladší mladší chlapci", "Ml.m chlapci"],
+      ["Mladší starší chlapci", "Ml.s chlapci"],
+      ["Starší mladší dívky", "St.m dívky"],
+      ["Starší starší dívky", "St.s dívky"],
+      ["Starší mladší chlapci", "St.m chlapci"],
+      ["Starší starší chlapci", "St.s chlapci"]
     ]
   },
   {
@@ -74,7 +74,7 @@ function showHome() {
     <h2>Vyber disciplínu</h2>
     <div class="grid">
       ${disciplines.map((discipline, index) => `
-        <button class="${["green", "blue", "purple", "orange", "lightblue"][index]}" 
+        <button class="${["green", "blue", "purple", "orange", "lightblue"][index]}"
           onclick="showCategories(${index})">
           ${discipline.name}
         </button>
@@ -94,7 +94,7 @@ function showCategories(disciplineIndex) {
       ${discipline.categories.map((category, index) => `
         <button class="${index % 2 === 0 ? "prep-green" : "green"}"
           onclick="showResults(${disciplineIndex}, ${index})">
-          ${category[0]}
+          ${escapeHtml(category[0])}
         </button>
       `).join("")}
     </div>
@@ -117,7 +117,9 @@ async function loadSheet(spreadsheetId, sheetName) {
 
   const text = await response.text();
 
-  const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/);
+  const match = text.match(
+    /google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/
+  );
 
   if (!match) {
     throw new Error("Google Sheets nevrátil platná data.");
@@ -129,7 +131,7 @@ async function loadSheet(spreadsheetId, sheetName) {
     throw new Error("Chyba při načítání listu: " + sheetName);
   }
 
-  return data.table.rows.map(row =>
+  return (data.table.rows || []).map(row =>
     (row.c || []).map(cell => cell ? cell.v : "")
   );
 }
@@ -142,10 +144,11 @@ function parseTime(value) {
   if (!text || text === "-" || text === "—") return Infinity;
 
   text = text.replace(",", ".");
-
   const number = Number(text);
 
-  return Number.isFinite(number) && number > 0 ? number : Infinity;
+  return Number.isFinite(number) && number > 0
+    ? number
+    : Infinity;
 }
 
 function formatTime(value) {
@@ -233,7 +236,11 @@ function extractResults(rows, type) {
 
 function renderResults(results, type) {
   if (!results.length) {
-    return `<p class="note">Zatím nejsou k dispozici žádné platné výsledky.</p>`;
+    return `
+      <p class="note">
+        Zatím nejsou k dispozici žádné platné výsledky.
+      </p>
+    `;
   }
 
   if (type === "run") {
@@ -328,29 +335,41 @@ async function showResults(disciplineIndex, categoryIndex) {
   const sheetName = category[1];
 
   app.innerHTML = `
-    <button class="back" onclick="showCategories(${disciplineIndex})">← Zpět na kategorie</button>
-    <h2>${discipline.name}</h2>
-    <h3>${displayName}</h3>
+    <button class="back" onclick="showCategories(${disciplineIndex})">
+      ← Zpět na kategorie
+    </button>
+    <h2>${escapeHtml(discipline.name)}</h2>
+    <h3>${escapeHtml(displayName)}</h3>
     <p class="note">Načítám výsledky…</p>
   `;
 
   try {
-    const rows = await loadSheet(discipline.spreadsheetId, sheetName);
+    const rows = await loadSheet(
+      discipline.spreadsheetId,
+      sheetName
+    );
+
     const results = extractResults(rows, discipline.type);
 
     app.innerHTML = `
-      <button class="back" onclick="showCategories(${disciplineIndex})">← Zpět na kategorie</button>
-      <h2>${discipline.name}</h2>
-      <h3>${displayName}</h3>
+      <button class="back" onclick="showCategories(${disciplineIndex})">
+        ← Zpět na kategorie
+      </button>
+      <h2>${escapeHtml(discipline.name)}</h2>
+      <h3>${escapeHtml(displayName)}</h3>
       ${renderResults(results, discipline.type)}
-      <p class="note">Výsledky jsou načteny z listu ${escapeHtml(sheetName)}.</p>
     `;
   } catch (error) {
     app.innerHTML = `
-      <button class="back" onclick="showCategories(${disciplineIndex})">← Zpět na kategorie</button>
-      <h2>${discipline.name}</h2>
-      <h3>${displayName}</h3>
-      <p class="note">Výsledky se nepodařilo načíst. Zkontroluj sdílení tabulky a název listu.</p>
+      <button class="back" onclick="showCategories(${disciplineIndex})">
+        ← Zpět na kategorie
+      </button>
+      <h2>${escapeHtml(discipline.name)}</h2>
+      <h3>${escapeHtml(displayName)}</h3>
+      <p class="note">
+        Výsledky se nepodařilo načíst.
+        Zkontroluj sdílení tabulky a název listu.
+      </p>
       <p class="note">${escapeHtml(error.message)}</p>
     `;
   }
