@@ -1,126 +1,428 @@
 
-const disciplines=[
-{id:"60",name:"Běh na 60 m",color:"green",cats:["Přípravka","Modrá přípravka","Mladší mladší dívky","Mladší starší dívky","Mladší mladší chlapci","Mladší starší chlapci","Starší mladší dívky","Starší starší dívky","Starší mladší chlapci","Starší starší chlapci"]},
-{id:"100",name:"Běh na 100 m",color:"green",cats:["Mladší dorostenky","Mladší dorostenci","Střední dorostenky","Střední dorostenci","Starší dorostenky","Starší dorostenci","Ženy","Muži"]},
-{id:"4x60",name:"Štafeta 4×60 m",color:"blue",cats:["Mladší","Starší"]},
-{id:"4x100",name:"Štafeta 4×100 m",color:"blue",cats:["Dorostenky","Dorostenci","Ženy","Muži"]},
-{id:"utok",name:"Požární útok",color:"purple",cats:["Mladší","Starší","Dorostenky","Dorostenci","Ženy","Muži"]}
+const disciplines = [
+  {
+    id: "60",
+    name: "Běh na 60 m",
+    color: "green",
+    spreadsheetId: "1Fy6IJQg7VmU2mpLRCd9mEC9Yq9yQpSUSj80Ro2-Kef0",
+    cats: [
+      ["Přípravka", "Přípravka"],
+      ["Modrá přípravka", "M. přípravka"],
+      ["Mladší mladší dívky", "Ml.m dívky"],
+      ["Mladší starší dívky", "Ml.s dívky"],
+      ["Mladší mladší chlapci", "Ml.m chlapci"],
+      ["Mladší starší chlapci", "Ml.s chlapci"],
+      ["Starší mladší dívky", "St.m dívky"],
+      ["Starší starší dívky", "St.s dívky"],
+      ["Starší mladší chlapci", "St.m chlapci"],
+      ["Starší starší chlapci", "St.s chlapci"]
+    ]
+  },
+  {
+    id: "100",
+    name: "Běh na 100 m",
+    color: "green",
+    spreadsheetId: "1U7mi30op6xKt8YPVeCNUfrRX3stL3cQuPpfrAVOjd6w",
+    cats: [
+      ["Mladší dorostenky", "Ml.dorky"],
+      ["Mladší dorostenci", "Ml.dorci"],
+      ["Střední dorostenky", "Stř.dorky"],
+      ["Střední dorostenci", "Stř.dorci"],
+      ["Starší dorostenky", "St.dorky"],
+      ["Starší dorostenci", "St.dorci"],
+      ["Ženy", "Ženy"],
+      ["Muži", "Muži"]
+    ]
+  },
+  {
+    id: "4x60",
+    name: "Štafeta 4×60 m",
+    color: "blue",
+    spreadsheetId: "17Aq3d3P1J8WLd5okukjrOjjLe8AazOvYNGLH8EHeRs4",
+    cats: [
+      ["Mladší", "Mladší"],
+      ["Starší", "Starší"]
+    ]
+  },
+  {
+    id: "4x100",
+    name: "Štafeta 4×100 m",
+    color: "blue",
+    spreadsheetId: "17KXWxpkSAMmmlkonYCD_Pbi5JCaTjyzwii5ycG8Z_VQ",
+    cats: [
+      ["Dorostenky", "Dorostenky"],
+      ["Dorostenci", "Dorostenci"],
+      ["Ženy", "Ženy"],
+      ["Muži", "Muži"]
+    ]
+  },
+  {
+    id: "utok",
+    name: "Požární útok",
+    color: "purple",
+    spreadsheetId: "1VkFUjJFAo3lb678dii5EkTbKokOoaWL_7ALtxgj2fv8",
+    cats: [
+      ["Mladší", "Mladší"],
+      ["Starší", "Starší"],
+      ["Dorostenky", "Dorostenky"],
+      ["Dorostenci", "Dorostenci"],
+      ["Ženy", "Ženy"],
+      ["Muži", "Muži"]
+    ]
+  }
 ];
 
-const app=document.getElementById("app");
+const app = document.getElementById("app");
+let refreshTimer = null;
+let currentViewToken = 0;
 
-const sample=[
-{team:"SDH Javor",time:"12,48"},
-{team:"SDH Lhota",time:"13,02"},
-{team:"SDH Bor",time:"12,76"},
-{team:"SDH Hradec",time:"—"},
-{team:"SDH Dolní Ves",time:"13,02"}
-];
-
-function makeButton(label,cls,fn){
-const b=document.createElement("button");
-b.textContent=label;
-b.className=cls;
-b.onclick=fn;
-return b;
+function makeButton(label, cls, fn) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.className = cls;
+  button.type = "button";
+  button.addEventListener("click", fn);
+  return button;
 }
 
-function categoryColor(d,c){
-if(d.id==="60"){
-if(c.includes("dívky"))return "orange";
-if(c.includes("chlapci"))return "lightblue";
-return "prep-green";
+function categoryColor(discipline, category) {
+  if (discipline.id === "60") {
+    if (category.includes("dívky")) return "orange";
+    if (category.includes("chlapci")) return "lightblue";
+    return "prep-green";
+  }
+
+  if (discipline.id === "100" || discipline.id === "4x100") {
+    if (category === "Dorostenky" || category === "Ženy" ||
+        category.endsWith("dorostenky")) return "orange";
+    return "lightblue";
+  }
+
+  if (discipline.id === "4x60") {
+    return category === "Mladší" ? "orange" : "lightblue";
+  }
+
+  if (discipline.id === "utok") {
+    return ["Mladší", "Dorostenky", "Ženy"].includes(category)
+      ? "orange"
+      : "lightblue";
+  }
+
+  return discipline.color;
 }
 
-if(d.id==="100"||d.id==="4x100"){
-if(c==="Dorostenky"||c==="Ženy"||c.endsWith("dorostenky"))return "orange";
-return "lightblue";
+function stopAutoRefresh() {
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
 }
 
-if(d.id==="4x60"){
-return c==="Mladší"?"orange":"lightblue";
+function showHome() {
+  stopAutoRefresh();
+  currentViewToken++;
+  app.replaceChildren();
+
+  const heading = document.createElement("h2");
+  heading.textContent = "Vyberte disciplínu";
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+
+  disciplines.forEach((discipline, index) => {
+    grid.append(
+      makeButton(
+        discipline.name,
+        discipline.color + (index === 4 ? " full" : ""),
+        () => showCategories(discipline)
+      )
+    );
+  });
+
+  app.append(heading, grid);
 }
 
-if(d.id==="utok"){
-if(c==="Mladší"||c==="Dorostenky"||c==="Ženy")return "orange";
-return "lightblue";
+function showCategories(discipline) {
+  stopAutoRefresh();
+  currentViewToken++;
+  app.replaceChildren(
+    makeButton("← Zpět na disciplíny", "back", showHome)
+  );
+
+  const heading = document.createElement("h2");
+  heading.textContent = discipline.name;
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+
+  discipline.cats.forEach(([displayName, sheetName]) => {
+    grid.append(
+      makeButton(
+        displayName,
+        categoryColor(discipline, displayName),
+        () => showResults(discipline, displayName, sheetName)
+      )
+    );
+  });
+
+  app.append(heading, grid);
 }
 
-return d.color;
+function cellText(cell) {
+  if (!cell) return "";
+  const value = cell.f !== undefined && cell.f !== null ? cell.f : cell.v;
+  return value === undefined || value === null ? "" : String(value).trim();
 }
 
-function showHome(){
-app.replaceChildren();
-const h=document.createElement("h2");
-h.textContent="Vyberte disciplínu";
-app.append(h);
-const g=document.createElement("div");
-g.className="grid";
-disciplines.forEach((d,i)=>
-g.append(makeButton(d.name,d.color+(i===4?" full":""),()=>showCategories(d)))
-);
-app.append(g);
+function normalizeText(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[.\s_-]+/g, "");
 }
 
-function showCategories(d){
-app.replaceChildren(makeButton("← Zpět na disciplíny","back",showHome));
-const h=document.createElement("h2");
-h.textContent=d.name;
-app.append(h);
-const g=document.createElement("div");
-g.className="grid";
-d.cats.forEach(c=>
-g.append(makeButton(c,categoryColor(d,c),()=>showResults(d,c)))
-);
-app.append(g);
+function parseTime(value) {
+  if (value === null || value === undefined) return Infinity;
+  const text = String(value).trim().replace(/\s/g, "").replace(",", ".");
+  if (!text || text === "-" || text === "—") return Infinity;
+
+  const number = Number(text);
+  return Number.isFinite(number) && number > 0 ? number : Infinity;
 }
 
-function numeric(t){
-if(!t||t==="—"||t==="-")return Infinity;
-const n=Number(String(t).replace(",","."));
-return Number.isFinite(n)?n:Infinity;
+function formatTime(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  return String(value).trim();
 }
 
-function showResults(d,cat){
-app.replaceChildren(makeButton("← Kategorie","back",()=>showCategories(d)));
-const h=document.createElement("h2");
-h.textContent=d.name;
-const sub=document.createElement("h3");
-sub.textContent=cat;
-app.append(h,sub);
-
-const rows=sample.slice().sort((a,b)=>numeric(a.time)-numeric(b.time));
-const table=document.createElement("table");
-const head=document.createElement("tr");
-
-["Pořadí","SDH / závodník","Čas"].forEach(x=>{
-const th=document.createElement("th");
-th.textContent=x;
-head.append(th);
-});
-
-table.append(head);
-let rank=0,last=null;
-
-rows.forEach((r,i)=>{
-const t=numeric(r.time);
-if(Number.isFinite(t)){
-if(last===null||t!==last)rank=i+1;
-last=t;
+function getCell(row, index) {
+  return cellText(row.c && row.c[index]);
 }
-const tr=document.createElement("tr");
-[Number.isFinite(t)?rank:"—",r.team,r.time].forEach(v=>{
-const td=document.createElement("td");
-td.textContent=v;
-tr.append(td);
-});
-table.append(tr);
-});
 
-const note=document.createElement("p");
-note.className="note";
-note.textContent="Ukázková tabulka s fiktivními údaji.\nGoogle tabulky zatím nejsou připojené.";
-app.append(table,note);
+function findHeaderRow(rows) {
+  return rows.findIndex(row => {
+    const cells = (row.c || []).map(cellText).map(normalizeText);
+    return cells.some(value => value === "stcislo" || value === "startovnicislo");
+  });
+}
+
+function extractResults(discipline, rows) {
+  const headerIndex = findHeaderRow(rows);
+  if (headerIndex < 0) {
+    throw new Error("V tabulce se nepodařilo najít řádek se záhlavím „St.číslo“.");
+  }
+
+  const isRunner = discipline.id === "60" || discipline.id === "100";
+  const timeColumn = isRunner ? 6 : 4;
+
+  return rows.slice(headerIndex + 1).map(row => {
+    const startNumber = getCell(row, 0);
+    const surname = isRunner ? getCell(row, 1) : "";
+    const firstName = isRunner ? getCell(row, 2) : "";
+    const team = isRunner ? getCell(row, 3) : getCell(row, 1);
+    const left = discipline.id === "utok" ? getCell(row, 2) : "";
+    const right = discipline.id === "utok" ? getCell(row, 3) : "";
+    const time = getCell(row, timeColumn);
+
+    const hasAnyData = [
+      startNumber, surname, firstName, team, left, right, time
+    ].some(value => value !== "");
+
+    if (!hasAnyData) return null;
+
+    return {
+      startNumber,
+      name: [surname, firstName].filter(Boolean).join(" "),
+      team,
+      left,
+      right,
+      time: formatTime(time),
+      numericTime: parseTime(time)
+    };
+  }).filter(Boolean);
+}
+
+async function fetchSheet(discipline, sheetName) {
+  const url = new URL(
+    `https://docs.google.com/spreadsheets/d/${discipline.spreadsheetId}/gviz/tq`
+  );
+  url.searchParams.set("tqx", "out:json");
+  url.searchParams.set("sheet", sheetName);
+
+  const response = await fetch(url.toString(), { cache: "no-store" });
+
+  if (!response.ok) {
+    throw new Error(`Google Tabulka vrátila chybu HTTP ${response.status}.`);
+  }
+
+  const raw = await response.text();
+  const firstBrace = raw.indexOf("{");
+  const lastBrace = raw.lastIndexOf("}");
+
+  if (firstBrace < 0 || lastBrace <= firstBrace) {
+    throw new Error("Google Tabulka nevrátila očekávaná data. Zkontroluj veřejné sdílení.");
+  }
+
+  const payload = JSON.parse(raw.slice(firstBrace, lastBrace + 1));
+
+  if (payload.status === "error") {
+    const message = payload.errors
+      ?.map(error => error.detailed_message || error.message)
+      .filter(Boolean).join(" ");
+
+    throw new Error(message || "Google Tabulka oznámila chybu při načítání.");
+  }
+
+  return payload.table?.rows || [];
+}
+
+function buildResultsTable(discipline, results) {
+  const valid = results
+    .filter(row => Number.isFinite(row.numericTime))
+    .sort((a, b) => a.numericTime - b.numericTime);
+
+  const rankByRow = new Map();
+  let lastTime = null;
+  let lastRank = null;
+
+  valid.forEach((row, index) => {
+    if (lastTime === null || row.numericTime !== lastTime) {
+      lastRank = index + 1;
+      lastTime = row.numericTime;
+    }
+    rankByRow.set(row, lastRank);
+  });
+
+  const table = document.createElement("table");
+  const head = document.createElement("tr");
+
+  const headers = discipline.id === "utok"
+    ? ["Pořadí", "SDH", "Levý proud", "Pravý proud", "Výsledný čas"]
+    : (discipline.id === "60" || discipline.id === "100")
+      ? ["Pořadí", "St. číslo", "Závodník", "SDH", "Výsledný čas"]
+      : ["Pořadí", "St. číslo", "SDH", "Výsledný čas"];
+
+  headers.forEach(label => {
+    const th = document.createElement("th");
+    th.textContent = label;
+    head.append(th);
+  });
+
+  table.append(head);
+
+  const sorted = [
+    ...valid,
+    ...results.filter(row => !Number.isFinite(row.numericTime))
+  ];
+
+  sorted.forEach(row => {
+    const tr = document.createElement("tr");
+    let values;
+
+    if (discipline.id === "utok") {
+      values = [
+        rankByRow.get(row) ?? "—",
+        row.team || "—",
+        row.left || "—",
+        row.right || "—",
+        row.time || "—"
+      ];
+    } else if (discipline.id === "60" || discipline.id === "100") {
+      values = [
+        rankByRow.get(row) ?? "—",
+        row.startNumber || "—",
+        row.name || "—",
+        row.team || "—",
+        row.time || "—"
+      ];
+    } else {
+      values = [
+        rankByRow.get(row) ?? "—",
+        row.startNumber || "—",
+        row.team || "—",
+        row.time || "—"
+      ];
+    }
+
+    values.forEach(value => {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.append(td);
+    });
+
+    table.append(tr);
+  });
+
+  return table;
+}
+
+async function loadResults(
+  discipline, category, sheetName, token, statusElement, contentElement
+) {
+  statusElement.textContent = "Načítám výsledky z Google Tabulky…";
+  contentElement.replaceChildren();
+
+  try {
+    const rawRows = await fetchSheet(discipline, sheetName);
+    const results = extractResults(discipline, rawRows);
+
+    if (token !== currentViewToken) return;
+
+    if (results.length === 0) {
+      statusElement.textContent =
+        "V této kategorii zatím nejsou vyplněné žádné výsledky.";
+    } else {
+      statusElement.textContent =
+        `Načteno ${results.length} záznamů. Aktualizace probíhá automaticky každou minutu.`;
+      contentElement.append(buildResultsTable(discipline, results));
+    }
+
+    const updated = document.createElement("p");
+    updated.className = "note";
+    updated.textContent =
+      `Poslední načtení: ${new Date().toLocaleTimeString("cs-CZ")}`;
+    contentElement.append(updated);
+
+  } catch (error) {
+    if (token !== currentViewToken) return;
+
+    statusElement.textContent =
+      `Výsledky se nepodařilo načíst: ${error.message} Zkontroluj, zda je tabulka sdílená jako „Kdokoli s odkazem – Čtenář“.`;
+  }
+}
+
+function showResults(discipline, category, sheetName) {
+  stopAutoRefresh();
+  const token = ++currentViewToken;
+
+  app.replaceChildren(
+    makeButton("← Kategorie", "back", () => showCategories(discipline))
+  );
+
+  const heading = document.createElement("h2");
+  heading.textContent = discipline.name;
+
+  const subheading = document.createElement("h3");
+  subheading.textContent = category;
+
+  const status = document.createElement("p");
+  status.className = "note";
+  status.textContent = "Připravuji načtení výsledků…";
+
+  const content = document.createElement("div");
+
+  const refresh = makeButton("↻ Aktualizovat výsledky", "back", () => {
+    loadResults(discipline, category, sheetName, token, status, content);
+  });
+
+  app.append(heading, subheading, refresh, status, content);
+
+  loadResults(discipline, category, sheetName, token, status, content);
+
+  refreshTimer = setInterval(() => {
+    loadResults(discipline, category, sheetName, token, status, content);
+  }, 60000);
 }
 
 showHome();
