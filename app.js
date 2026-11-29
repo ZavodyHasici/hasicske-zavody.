@@ -8,14 +8,14 @@ const disciplines = [
     cats: [
       ["Přípravka", "Přípravka"],
       ["Modrá přípravka", "M.přípravka"],
-      ["Mladší mladší dívky", "Ml.m dívky"],
-      ["Mladší starší dívky", "Ml.s dívky"],
-      ["Mladší mladší chlapci", "Ml.m chlapci"],
-      ["Mladší starší chlapci", "Ml.s chlapci"],
-      ["Starší mladší dívky", "St.m dívky"],
-      ["Starší starší dívky", "St.s dívky"],
-      ["Starší mladší chlapci", "St.m chlapci"],
-      ["Starší starší chlapci", "St.s chlapci"]
+      ["Ml.dívky m", "Ml.m dívky"],
+      ["Ml.dívky s", "Ml.s dívky"],
+      ["Ml.chlapci m", "Ml.m chlapci"],
+      ["Ml.chlapci s", "Ml.s chlapci"],
+      ["St.dívky m", "St.m dívky"],
+      ["St.dívky s", "St.s dívky"],
+      ["St.chlapci m", "St.m chlapci"],
+      ["St.chlapci s", "St.s chlapci"]
     ]
   },
   {
@@ -202,7 +202,6 @@ function parseTime(value) {
 
   const number = Number(text);
 
-  // Nula ani záporný čas nejsou platným výsledkem.
   return Number.isFinite(number) && number > 0
     ? number
     : Infinity;
