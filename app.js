@@ -69,6 +69,13 @@ const disciplines = [
 
 const app = document.getElementById("app");
 
+const REFRESH_INTERVAL = 10000;
+
+let refreshTimer = null;
+let currentDiscipline = null;
+let currentCategory = null;
+let loadingResults = false;
+
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
     "&": "&amp;",
@@ -79,8 +86,7 @@ function escapeHtml(value) {
   })[character]);
 }
 
-// Převede CSV text na řádky a sloupce.
-// Správně zpracuje také uvozovky a čárky uvnitř buněk.
+// Zpracování CSV.
 function parseCsv(text) {
   const rows = [];
   let row = [];
@@ -133,7 +139,7 @@ function parseCsv(text) {
   return rows;
 }
 
-// Načtení CSV exportu konkrétního listu podle GID.
+// Načtení běhu na 60 m přes CSV.
 async function loadCsvSheet(spreadsheetId, gid) {
   const url = new URL(
     `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export`
@@ -164,7 +170,7 @@ async function loadCsvSheet(spreadsheetId, gid) {
   return parseCsv(text);
 }
 
-// Načtení ostatních listů přes Google Visualization API.
+// Načtení ostatních disciplín.
 async function loadGvizSheet(spreadsheetId, category) {
   const url = new URL(
     `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq`
@@ -202,7 +208,6 @@ async function loadGvizSheet(spreadsheetId, category) {
   );
 }
 
-// Hlavní funkce pro načítání tabulek.
 async function loadSheet(spreadsheetId, category) {
   if (category.gid !== undefined) {
     return loadCsvSheet(spreadsheetId, category.gid);
@@ -253,7 +258,6 @@ function extractResults(rows, type) {
       String(startNumber).trim().replace(",", ".")
     );
 
-    // Přeskočíme nadpisy, hlavičky a prázdné řádky.
     if (!Number.isFinite(start) || start <= 0) return;
 
     let item;
@@ -322,6 +326,11 @@ function getPosition(item, index) {
 }
 
 function showHome() {
+  stopAutoRefresh();
+
+  currentDiscipline = null;
+  currentCategory = null;
+
   app.innerHTML = `
     <h2>Vyber disciplínu</h2>
     <div class="grid">
@@ -339,6 +348,11 @@ function showHome() {
 }
 
 function showCategories(disciplineIndex) {
+  stopAutoRefresh();
+
+  currentDiscipline = null;
+  currentCategory = null;
+
   const discipline = disciplines[disciplineIndex];
 
   app.innerHTML = `
@@ -440,7 +454,74 @@ function renderResults(results, type) {
   `;
 }
 
+// Zastavení automatické aktualizace.
+function stopAutoRefresh() {
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+}
+
+// Načtení a zobrazení výsledků.
+async function refreshResults() {
+  if (
+    currentDiscipline === null ||
+    currentCategory === null ||
+    loadingResults
+  ) {
+    return;
+  }
+
+  const disciplineIndex = currentDiscipline;
+  const categoryIndex = currentCategory;
+
+  const discipline = disciplines[disciplineIndex];
+  const category = discipline.categories[categoryIndex];
+
+  loadingResults = true;
+
+  try {
+    const rows = await loadSheet(
+      discipline.spreadsheetId,
+      category
+    );
+
+    // Kontrola, jestli uživatel mezitím nepřešel jinam.
+    if (
+      currentDiscipline !== disciplineIndex ||
+      currentCategory !== categoryIndex
+    ) {
+      return;
+    }
+
+    const results = extractResults(rows, discipline.type);
+
+    app.innerHTML = `
+      <button class="back" onclick="showCategories(${disciplineIndex})">
+        ← Zpět na kategorie
+      </button>
+      <h2>${escapeHtml(discipline.name)}</h2>
+      <h3>${escapeHtml(category.label)}</h3>
+      ${renderResults(results, discipline.type)}
+      <p class="note">
+        Automatická aktualizace každých 10 sekund.
+      </p>
+    `;
+  } catch (error) {
+    console.error("Chyba aktualizace výsledků:", error);
+
+    // Při chybě ponecháme poslední zobrazené výsledky.
+  } finally {
+    loadingResults = false;
+  }
+}
+
 async function showResults(disciplineIndex, categoryIndex) {
+  stopAutoRefresh();
+
+  currentDiscipline = disciplineIndex;
+  currentCategory = categoryIndex;
+
   const discipline = disciplines[disciplineIndex];
   const category = discipline.categories[categoryIndex];
 
@@ -453,36 +534,12 @@ async function showResults(disciplineIndex, categoryIndex) {
     <p class="note">Načítám výsledky…</p>
   `;
 
-  try {
-    const rows = await loadSheet(
-      discipline.spreadsheetId,
-      category
-    );
+  await refreshResults();
 
-    const results = extractResults(rows, discipline.type);
-
-    app.innerHTML = `
-      <button class="back" onclick="showCategories(${disciplineIndex})">
-        ← Zpět na kategorie
-      </button>
-      <h2>${escapeHtml(discipline.name)}</h2>
-      <h3>${escapeHtml(category.label)}</h3>
-      ${renderResults(results, discipline.type)}
-    `;
-  } catch (error) {
-    app.innerHTML = `
-      <button class="back" onclick="showCategories(${disciplineIndex})">
-        ← Zpět na kategorie
-      </button>
-      <h2>${escapeHtml(discipline.name)}</h2>
-      <h3>${escapeHtml(category.label)}</h3>
-      <p class="note">
-        Výsledky se nepodařilo načíst.
-        Zkontroluj sdílení tabulky.
-      </p>
-      <p class="note">${escapeHtml(error.message)}</p>
-    `;
-  }
+  // Automatické obnovení každých 10 sekund.
+  refreshTimer = setInterval(() => {
+    refreshResults();
+  }, REFRESH_INTERVAL);
 }
 
 showHome();
