@@ -1,11 +1,10 @@
 
 const disciplines = [
   {
-    id: "60",
     name: "Běh na 60 m",
-    color: "green",
     spreadsheetId: "1Fy6IJQg7VmU2mpLRCd9mEC9Yq9yQpSUSj80Ro2-Kef0",
-    cats: [
+    type: "run",
+    categories: [
       ["Přípravka", "Přípravka"],
       ["Modrá přípravka", "M.přípravka"],
       ["Ml.dívky m", "Ml.m dívky"],
@@ -19,37 +18,34 @@ const disciplines = [
     ]
   },
   {
-    id: "100",
     name: "Běh na 100 m",
-    color: "green",
     spreadsheetId: "1U7mi30op6xKt8YPVeCNUfrRX3stL3cQuPpfrAVOjd6w",
-    cats: [
-      ["Mladší dorostenky", "Ml.dorky"],
-      ["Mladší dorostenci", "Ml.dorci"],
-      ["Střední dorostenky", "Stř.dorky"],
-      ["Střední dorostenci", "Stř.dorci"],
-      ["Starší dorostenky", "St.dorky"],
-      ["Starší dorostenci", "St.dorci"],
+    type: "run",
+    categories: [
+      ["Mladší dorostenky", "Ml. dorky"],
+      ["Mladší dorostenci", "Ml. dorci"],
+      ["Střední dorostenky", "Stř. dorky"],
+      ["Střední dorostenci", "Stř. dorci"],
+      ["Starší dorostenky", "St. dorky"],
+      ["Starší dorostenci", "St. dorci"],
       ["Ženy", "Ženy"],
       ["Muži", "Muži"]
     ]
   },
   {
-    id: "4x60",
     name: "Štafeta 4×60 m",
-    color: "blue",
     spreadsheetId: "17Aq3d3P1J8WLd5okukjrOjjLe8AazOvYNGLH8EHeRs4",
-    cats: [
+    type: "relay",
+    categories: [
       ["Mladší", "Mladší"],
       ["Starší", "Starší"]
     ]
   },
   {
-    id: "4x100",
     name: "Štafeta 4×100 m",
-    color: "blue",
     spreadsheetId: "17KXWxpkSAMmmlkonYCD_Pbi5JCaTjyzwii5ycG8Z_VQ",
-    cats: [
+    type: "relay",
+    categories: [
       ["Dorostenky", "Dorostenky"],
       ["Dorostenci", "Dorostenci"],
       ["Ženy", "Ženy"],
@@ -57,11 +53,10 @@ const disciplines = [
     ]
   },
   {
-    id: "utok",
     name: "Požární útok",
-    color: "purple",
     spreadsheetId: "1VkFUjJFAo3lb678dii5EkTbKokOoaWL_7ALtxgj2fv8",
-    cats: [
+    type: "attack",
+    categories: [
       ["Mladší", "Mladší"],
       ["Starší", "Starší"],
       ["Dorostenky", "Dorostenky"],
@@ -74,441 +69,291 @@ const disciplines = [
 
 const app = document.getElementById("app");
 
-let refreshTimer = null;
-let currentViewToken = 0;
-let loadingToken = null;
-
-function makeButton(label, cls, fn) {
-  const button = document.createElement("button");
-  button.textContent = label;
-  button.className = cls;
-  button.type = "button";
-  button.addEventListener("click", fn);
-  return button;
-}
-
-function categoryColor(discipline, category) {
-  if (discipline.id === "60") {
-    if (category.includes("dívky")) return "orange";
-    if (category.includes("chlapci")) return "lightblue";
-    return "prep-green";
-  }
-
-  if (discipline.id === "100" || discipline.id === "4x100") {
-    if (
-      category === "Dorostenky" ||
-      category === "Ženy" ||
-      category.endsWith("dorostenky")
-    ) return "orange";
-
-    return "lightblue";
-  }
-
-  if (discipline.id === "4x60") {
-    return category === "Mladší" ? "orange" : "lightblue";
-  }
-
-  if (discipline.id === "utok") {
-    return ["Mladší", "Dorostenky", "Ženy"].includes(category)
-      ? "orange"
-      : "lightblue";
-  }
-
-  return discipline.color;
-}
-
-function stopAutoRefresh() {
-  if (refreshTimer) {
-    clearInterval(refreshTimer);
-    refreshTimer = null;
-  }
-}
-
 function showHome() {
-  stopAutoRefresh();
-  currentViewToken++;
-  app.replaceChildren();
-
-  const heading = document.createElement("h2");
-  heading.textContent = "Vyberte disciplínu";
-
-  const grid = document.createElement("div");
-  grid.className = "grid";
-
-  disciplines.forEach((discipline, index) => {
-    grid.append(
-      makeButton(
-        discipline.name,
-        discipline.color + (index === 4 ? " full" : ""),
-        () => showCategories(discipline)
-      )
-    );
-  });
-
-  app.append(heading, grid);
+  app.innerHTML = `
+    <h2>Vyber disciplínu</h2>
+    <div class="grid">
+      ${disciplines.map((discipline, index) => `
+        <button class="${["green", "blue", "purple", "orange", "lightblue"][index]}" 
+          onclick="showCategories(${index})">
+          ${discipline.name}
+        </button>
+      `).join("")}
+    </div>
+    <p class="note">Výsledky se načítají přímo z výsledkových tabulek.</p>
+  `;
 }
 
-function showCategories(discipline) {
-  stopAutoRefresh();
-  currentViewToken++;
+function showCategories(disciplineIndex) {
+  const discipline = disciplines[disciplineIndex];
 
-  app.replaceChildren(
-    makeButton("← Zpět na disciplíny", "back", showHome)
-  );
-
-  const heading = document.createElement("h2");
-  heading.textContent = discipline.name;
-
-  const grid = document.createElement("div");
-  grid.className = "grid";
-
-  discipline.cats.forEach(([displayName, sheetName]) => {
-    grid.append(
-      makeButton(
-        displayName,
-        categoryColor(discipline, displayName),
-        () => showResults(discipline, displayName, sheetName)
-      )
-    );
-  });
-
-  app.append(heading, grid);
+  app.innerHTML = `
+    <button class="back" onclick="showHome()">← Zpět na disciplíny</button>
+    <h2>${discipline.name}</h2>
+    <div class="grid">
+      ${discipline.categories.map((category, index) => `
+        <button class="${index % 2 === 0 ? "prep-green" : "green"}"
+          onclick="showResults(${disciplineIndex}, ${index})">
+          ${category[0]}
+        </button>
+      `).join("")}
+    </div>
+  `;
 }
 
-function cellText(cell) {
-  if (!cell) return "";
-
-  const value =
-    cell.f !== undefined && cell.f !== null
-      ? cell.f
-      : cell.v;
-
-  return value === undefined || value === null
-    ? ""
-    : String(value).trim();
-}
-
-function parseTime(value) {
-  if (value === null || value === undefined) return Infinity;
-
-  const text = String(value)
-    .trim()
-    .replace(/\s/g, "")
-    .replace(",", ".");
-
-  if (!text || text === "-" || text === "—") {
-    return Infinity;
-  }
-
-  const number = Number(text);
-
-  return Number.isFinite(number) && number > 0
-    ? number
-    : Infinity;
-}
-
-function getCell(row, index) {
-  return cellText(row.c && row.c[index]);
-}
-
-function extractResults(discipline, rows) {
-  const isRunner =
-    discipline.id === "60" || discipline.id === "100";
-
-  const timeColumn = isRunner ? 6 : 4;
-
-  return rows
-    .map(row => {
-      const startNumber = getCell(row, 0);
-
-      const surname = isRunner ? getCell(row, 1) : "";
-      const firstName = isRunner ? getCell(row, 2) : "";
-
-      const team = isRunner
-        ? getCell(row, 3)
-        : getCell(row, 1);
-
-      const left =
-        discipline.id === "utok" ? getCell(row, 2) : "";
-
-      const right =
-        discipline.id === "utok" ? getCell(row, 3) : "";
-
-      const time = getCell(row, timeColumn);
-
-      const numericStart = Number(startNumber.replace(",", "."));
-      const numericTime = parseTime(time);
-
-      const hasStartNumber =
-        startNumber !== "" &&
-        Number.isFinite(numericStart) &&
-        numericStart > 0;
-
-      const hasCompetitor = isRunner
-        ? Boolean(surname || firstName || team)
-        : Boolean(team || left || right);
-
-      return {
-        startNumber,
-        name: [surname, firstName].filter(Boolean).join(" "),
-        team,
-        left,
-        right,
-        time,
-        numericTime,
-        hasStartNumber,
-        hasCompetitor
-      };
-    })
-    .filter(row =>
-      row.hasStartNumber &&
-      row.hasCompetitor &&
-      Number.isFinite(row.numericTime)
-    );
-}
-
-async function fetchSheet(discipline, sheetName) {
+async function loadSheet(spreadsheetId, sheetName) {
   const url = new URL(
-    `https://docs.google.com/spreadsheets/d/${discipline.spreadsheetId}/gviz/tq`
+    `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq`
   );
 
   url.searchParams.set("tqx", "out:json");
   url.searchParams.set("sheet", sheetName);
 
-  // Každé načtení používá přesný název listu.
-  url.searchParams.set("headers", "0");
-
-  const response = await fetch(url.toString(), {
-    cache: "no-store"
-  });
+  const response = await fetch(url.toString());
 
   if (!response.ok) {
-    throw new Error(
-      `Google Tabulka vrátila chybu HTTP ${response.status}.`
-    );
+    throw new Error("Tabulku se nepodařilo načíst.");
   }
 
-  const raw = await response.text();
-  const firstBrace = raw.indexOf("{");
-  const lastBrace = raw.lastIndexOf("}");
+  const text = await response.text();
 
-  if (firstBrace < 0 || lastBrace <= firstBrace) {
-    throw new Error(
-      "Google Tabulka nevrátila očekávaná data. Zkontroluj veřejné sdílení."
-    );
+  const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/);
+
+  if (!match) {
+    throw new Error("Google Sheets nevrátil platná data.");
   }
 
-  const payload = JSON.parse(
-    raw.slice(firstBrace, lastBrace + 1)
+  const data = JSON.parse(match[1]);
+
+  if (data.status === "error") {
+    throw new Error("Chyba při načítání listu: " + sheetName);
+  }
+
+  return data.table.rows.map(row =>
+    (row.c || []).map(cell => cell ? cell.v : "")
   );
-
-  if (payload.status === "error") {
-    const message = payload.errors
-      ?.map(error => error.detailed_message || error.message)
-      .filter(Boolean)
-      .join(" ");
-
-    throw new Error(
-      message || `Nepodařilo se načíst list ${sheetName}.`
-    );
-  }
-
-  if (!payload.table || !Array.isArray(payload.table.rows)) {
-    throw new Error(
-      `List ${sheetName} neobsahuje čitelné řádky.`
-    );
-  }
-
-  return payload.table.rows;
 }
 
-function buildResultsTable(discipline, results) {
-  const sorted = [...results].sort(
-    (a, b) => a.numericTime - b.numericTime
-  );
+function parseTime(value) {
+  if (value === null || value === undefined) return Infinity;
 
-  const table = document.createElement("table");
+  let text = String(value).trim();
 
-  if (discipline.id === "60" || discipline.id === "100") {
-    table.classList.add("runner-table");
+  if (!text || text === "-" || text === "—") return Infinity;
+
+  text = text.replace(",", ".");
+
+  const number = Number(text);
+
+  return Number.isFinite(number) && number > 0 ? number : Infinity;
+}
+
+function formatTime(value) {
+  if (value === null || value === undefined || value === "") return "";
+
+  if (typeof value === "number") {
+    return value.toFixed(2).replace(".", ",");
   }
 
-  const head = document.createElement("tr");
+  return String(value);
+}
 
-  const headers = discipline.id === "utok"
-    ? ["SDH", "Levý proud", "Pravý proud", "Výsledný čas"]
-    : (discipline.id === "60" || discipline.id === "100")
-      ? ["St. číslo", "Závodník", "SDH", "Výsledný čas"]
-      : ["St. číslo", "SDH", "Výsledný čas"];
+function extractResults(rows, type) {
+  const results = [];
 
-  headers.forEach(label => {
-    const th = document.createElement("th");
-    th.textContent = label;
-    head.append(th);
-  });
+  rows.forEach(row => {
+    const startNumber = row[0];
+    const start = Number(String(startNumber).replace(",", "."));
 
-  table.append(head);
+    if (!Number.isFinite(start) || start <= 0) return;
 
-  sorted.forEach(row => {
-    const tr = document.createElement("tr");
-    let values;
+    let item;
 
-    if (discipline.id === "utok") {
-      values = [
-        row.team || "—",
-        row.left || "—",
-        row.right || "—",
-        row.time || "—"
-      ];
-    } else if (
-      discipline.id === "60" ||
-      discipline.id === "100"
-    ) {
-      values = [
-        row.startNumber || "—",
-        row.name || "—",
-        row.team || "—",
-        row.time || "—"
-      ];
+    if (type === "run") {
+      const surname = row[1] || "";
+      const firstName = row[2] || "";
+      const team = row[3] || "";
+      const time = row[6];
+      const parsedTime = parseTime(time);
+
+      if (!surname && !firstName && !team) return;
+      if (!Number.isFinite(parsedTime)) return;
+
+      item = {
+        start: startNumber,
+        name: `${surname} ${firstName}`.trim(),
+        team,
+        time,
+        parsedTime,
+        rank: row[7] || ""
+      };
+    } else if (type === "relay") {
+      const team = row[1] || "";
+      const time = row[4];
+      const parsedTime = parseTime(time);
+
+      if (!team) return;
+      if (!Number.isFinite(parsedTime)) return;
+
+      item = {
+        start: startNumber,
+        team,
+        time,
+        parsedTime,
+        rank: row[5] || ""
+      };
     } else {
-      values = [
-        row.startNumber || "—",
-        row.team || "—",
-        row.time || "—"
-      ];
+      const team = row[1] || "";
+      const left = row[2] || "";
+      const right = row[3] || "";
+      const time = row[4];
+      const parsedTime = parseTime(time);
+
+      if (!team) return;
+      if (!Number.isFinite(parsedTime)) return;
+
+      item = {
+        start: startNumber,
+        team,
+        left,
+        right,
+        time,
+        parsedTime,
+        rank: row[5] || ""
+      };
     }
 
-    values.forEach(value => {
-      const td = document.createElement("td");
-      td.textContent = value;
-      tr.append(td);
-    });
-
-    table.append(tr);
+    results.push(item);
   });
 
-  return table;
+  results.sort((a, b) => a.parsedTime - b.parsedTime);
+
+  return results;
 }
 
-async function loadResults(
-  discipline,
-  category,
-  sheetName,
-  token,
-  statusElement,
-  contentElement
-) {
-  if (loadingToken === token) return;
+function renderResults(results, type) {
+  if (!results.length) {
+    return `<p class="note">Zatím nejsou k dispozici žádné platné výsledky.</p>`;
+  }
 
-  loadingToken = token;
+  if (type === "run") {
+    return `
+      <table class="runner-table">
+        <thead>
+          <tr>
+            <th>Poř.</th>
+            <th>Jméno</th>
+            <th>SDH</th>
+            <th>Čas</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${results.map((item, index) => `
+            <tr>
+              <td>${index + 1}.</td>
+              <td>${escapeHtml(item.name)}</td>
+              <td>${escapeHtml(item.team)}</td>
+              <td>${escapeHtml(formatTime(item.time))}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (type === "relay") {
+    return `
+      <table>
+        <thead>
+          <tr>
+            <th>Poř.</th>
+            <th>SDH</th>
+            <th>Čas</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${results.map((item, index) => `
+            <tr>
+              <td>${index + 1}.</td>
+              <td>${escapeHtml(item.team)}</td>
+              <td>${escapeHtml(formatTime(item.time))}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  return `
+    <table>
+      <thead>
+        <tr>
+          <th>Poř.</th>
+          <th>SDH</th>
+          <th>Levý proud</th>
+          <th>Pravý proud</th>
+          <th>Čas</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${results.map((item, index) => `
+          <tr>
+            <td>${index + 1}.</td>
+            <td>${escapeHtml(item.team)}</td>
+            <td>${escapeHtml(item.left)}</td>
+            <td>${escapeHtml(item.right)}</td>
+            <td>${escapeHtml(formatTime(item.time))}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
+}
+
+async function showResults(disciplineIndex, categoryIndex) {
+  const discipline = disciplines[disciplineIndex];
+  const category = discipline.categories[categoryIndex];
+
+  const displayName = category[0];
+  const sheetName = category[1];
+
+  app.innerHTML = `
+    <button class="back" onclick="showCategories(${disciplineIndex})">← Zpět na kategorie</button>
+    <h2>${discipline.name}</h2>
+    <h3>${displayName}</h3>
+    <p class="note">Načítám výsledky…</p>
+  `;
 
   try {
-    statusElement.textContent =
-      `Načítám kategorii ${category} z listu ${sheetName}…`;
+    const rows = await loadSheet(discipline.spreadsheetId, sheetName);
+    const results = extractResults(rows, discipline.type);
 
-    const rawRows = await fetchSheet(discipline, sheetName);
-    const results = extractResults(discipline, rawRows);
-
-    if (token !== currentViewToken) return;
-
-    contentElement.replaceChildren();
-
-    if (results.length === 0) {
-      statusElement.textContent =
-        "V této kategorii zatím nejsou žádné naměřené výsledky.";
-    } else {
-      statusElement.textContent =
-        `Načteno ${results.length} výsledků. Automatická aktualizace každých 5 sekund.`;
-
-      contentElement.append(
-        buildResultsTable(discipline, results)
-      );
-    }
-
-    const updated = document.createElement("p");
-    updated.className = "note";
-    updated.textContent =
-      `Poslední načtení: ${new Date().toLocaleTimeString("cs-CZ")}`;
-
-    contentElement.append(updated);
-
+    app.innerHTML = `
+      <button class="back" onclick="showCategories(${disciplineIndex})">← Zpět na kategorie</button>
+      <h2>${discipline.name}</h2>
+      <h3>${displayName}</h3>
+      ${renderResults(results, discipline.type)}
+      <p class="note">Výsledky jsou načteny z listu ${escapeHtml(sheetName)}.</p>
+    `;
   } catch (error) {
-    if (token !== currentViewToken) return;
-
-    statusElement.textContent =
-      `Výsledky se nepodařilo načíst: ${error.message}`;
-  } finally {
-    if (loadingToken === token) {
-      loadingToken = null;
-    }
+    app.innerHTML = `
+      <button class="back" onclick="showCategories(${disciplineIndex})">← Zpět na kategorie</button>
+      <h2>${discipline.name}</h2>
+      <h3>${displayName}</h3>
+      <p class="note">Výsledky se nepodařilo načíst. Zkontroluj sdílení tabulky a název listu.</p>
+      <p class="note">${escapeHtml(error.message)}</p>
+    `;
   }
-}
-
-function showResults(discipline, category, sheetName) {
-  stopAutoRefresh();
-
-  const token = ++currentViewToken;
-
-  app.replaceChildren(
-    makeButton(
-      "← Kategorie",
-      "back",
-      () => showCategories(discipline)
-    )
-  );
-
-  const heading = document.createElement("h2");
-  heading.textContent = discipline.name;
-
-  const subheading = document.createElement("h3");
-  subheading.textContent = category;
-
-  const status = document.createElement("p");
-  status.className = "note";
-  status.textContent = "Připravuji načtení výsledků…";
-
-  const content = document.createElement("div");
-
-  const refresh = makeButton(
-    "↻ Aktualizovat výsledky",
-    "back",
-    () => loadResults(
-      discipline,
-      category,
-      sheetName,
-      token,
-      status,
-      content
-    )
-  );
-
-  app.append(
-    heading,
-    subheading,
-    refresh,
-    status,
-    content
-  );
-
-  loadResults(
-    discipline,
-    category,
-    sheetName,
-    token,
-    status,
-    content
-  );
-
-  refreshTimer = setInterval(() => {
-    loadResults(
-      discipline,
-      category,
-      sheetName,
-      token,
-      status,
-      content
-    );
-  }, 5000);
 }
 
 showHome();
