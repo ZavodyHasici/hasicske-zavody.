@@ -76,7 +76,7 @@ const app = document.getElementById("app");
 
 let refreshTimer = null;
 let currentViewToken = 0;
-let loading = false;
+let loadingToken = null;
 
 function makeButton(label, cls, fn) {
   const button = document.createElement("button");
@@ -99,9 +99,8 @@ function categoryColor(discipline, category) {
       category === "Dorostenky" ||
       category === "Ženy" ||
       category.endsWith("dorostenky")
-    ) {
-      return "orange";
-    }
+    ) return "orange";
+
     return "lightblue";
   }
 
@@ -152,7 +151,6 @@ function showHome() {
 function showCategories(discipline) {
   stopAutoRefresh();
   currentViewToken++;
-
   app.replaceChildren(
     makeButton("← Zpět na disciplíny", "back", showHome)
   );
@@ -227,13 +225,12 @@ function extractResults(discipline, rows) {
   const timeColumn = isRunner ? 6 : 4;
 
   const dataRows = rows.filter(row => {
-    const startNumber = getCell(row, 0);
-    const normalizedNumber = startNumber.replace(",", ".");
+    const startNumber = getCell(row, 0).replace(",", ".");
 
     const hasStartNumber =
-      normalizedNumber !== "" &&
-      Number.isFinite(Number(normalizedNumber)) &&
-      Number(normalizedNumber) > 0;
+      startNumber !== "" &&
+      Number.isFinite(Number(startNumber)) &&
+      Number(startNumber) > 0;
 
     const surname = isRunner ? getCell(row, 1) : "";
     const firstName = isRunner ? getCell(row, 2) : "";
@@ -257,7 +254,6 @@ function extractResults(discipline, rows) {
 
   return dataRows.map(row => {
     const startNumber = getCell(row, 0);
-
     const surname = isRunner ? getCell(row, 1) : "";
     const firstName = isRunner ? getCell(row, 2) : "";
 
@@ -304,7 +300,6 @@ async function fetchSheet(discipline, sheetName) {
   }
 
   const raw = await response.text();
-
   const firstBrace = raw.indexOf("{");
   const lastBrace = raw.lastIndexOf("}");
 
@@ -372,6 +367,7 @@ function buildResultsTable(discipline, results) {
 
   sorted.forEach(row => {
     const tr = document.createElement("tr");
+
     let values;
 
     if (discipline.id === "utok") {
@@ -419,9 +415,9 @@ async function loadResults(
   statusElement,
   contentElement
 ) {
-  if (loading) return;
+  if (loadingToken === token) return;
 
-  loading = true;
+  loadingToken = token;
 
   try {
     statusElement.textContent =
@@ -457,10 +453,12 @@ async function loadResults(
     if (token !== currentViewToken) return;
 
     statusElement.textContent =
-      `Výsledky se nepodařilo načíst: ${error.message} Zkontroluj, zda je tabulka sdílená jako „Kdokoli s odkazem – Čtenář“.`;
+      `Výsledky se nepodařilo načíst: ${error.message} Zkontroluj sdílení tabulky jako „Kdokoli s odkazem – Čtenář“.`;
 
   } finally {
-    loading = false;
+    if (loadingToken === token) {
+      loadingToken = null;
+    }
   }
 }
 
