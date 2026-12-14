@@ -107,3 +107,15 @@ th, td {
   text-align: center;
   border: 1px solid #ddd;
   white-space: nowrap;
+/* Vynucené barvy výsledkové tabulky */
+table td.result-time {
+  background: #ffeb3b !important;
+  color: #000 !important;
+  font-weight: bold !important;
+}
+
+table td.rank-cell {
+  background: #e60000 !important;
+  color: #fff !important;
+  font-weight: bold !important;
+}
