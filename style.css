@@ -1,4 +1,3 @@
-
 * {
   box-sizing: border-box;
 }
@@ -71,14 +70,14 @@ button {
   color: #222;
 }
 
-.lightblue {
+.lightblue, .prep-green {
   background: #b9def7;
   color: #17364b;
 }
 
-.prep-green {
-  background: #65ad55;
-  color: #17351b;
+.yellow {
+  background: #ffe36e;
+  color: #332900;
 }
 
 .full {
@@ -111,8 +110,7 @@ th {
   background: #f3f3f3;
 }
 
-/* Jméno a příjmení zůstávají vedle sebe */
-td:nth-child(3) {
+td:nth-child(2) {
   min-width: 130px;
   white-space: nowrap;
 }
