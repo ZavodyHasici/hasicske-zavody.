@@ -75,6 +75,8 @@ let refreshVersion = 0;
 let loadingResults = false;
 let refreshTimer = null;
 
+const REFRESH_INTERVAL = 15000;
+
 function stopAutoRefresh() {
   if (refreshTimer !== null) {
     clearInterval(refreshTimer);
@@ -298,14 +300,6 @@ function extractResults(rows, type) {
       };
 
     } else {
-      // Požární útok:
-      // 0 = St. číslo
-      // 1 = SDH
-      // 2 = Levý proud
-      // 3 = Pravý proud
-      // 4 = Výsledný čas
-      // 5 = Umístění
-
       const team = row[1] || "";
       const left = row[2] || "";
       const right = row[3] || "";
@@ -490,7 +484,6 @@ function renderResults(results, type) {
     `;
   }
 
-  // Výsledky požárního útoku
   return `
     <table class="runner-table">
       <thead>
@@ -564,7 +557,7 @@ async function refreshResults() {
       ${renderResults(results, discipline.type)}
 
       <p class="note">
-        Výsledky se automaticky aktualizují každých 5 sekund.
+        Výsledky se automaticky aktualizují každých 15 sekund.
       </p>
 
       <button id="refresh-button" onclick="refreshResults()">
@@ -617,7 +610,7 @@ function showResults(disciplineIndex, categoryIndex) {
 
   refreshTimer = setInterval(() => {
     refreshResults();
-  }, 5000);
+  }, REFRESH_INTERVAL);
 }
 
 showHome();
