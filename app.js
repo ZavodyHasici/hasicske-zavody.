@@ -280,6 +280,7 @@ function extractResults(rows, type) {
       if (!team) return;
 
       item = {
+        startNumber: String(startNumber),
         team,
         time,
         parsedTime: parseTime(time),
@@ -294,6 +295,7 @@ function extractResults(rows, type) {
       if (!team) return;
 
       item = {
+        startNumber: String(startNumber),
         team,
         left,
         right,
@@ -427,11 +429,17 @@ function renderResults(results, type) {
   if (type === "relay") {
     return `
       <table>
-        <thead><tr><th>Poř.</th><th>SDH</th><th>Čas</th></tr></thead>
+        <thead>
+          <tr>
+            <th>St. číslo</th>
+            <th>SDH</th>
+            <th>Čas</th>
+          </tr>
+        </thead>
         <tbody>
-          ${results.map((item, index) => `
+          ${results.map(item => `
             <tr>
-              <td>${escapeHtml(getPosition(item, index))}${Number.isFinite(item.parsedTime) ? "." : ""}</td>
+              <td>${escapeHtml(item.startNumber)}</td>
               <td>${escapeHtml(item.team)}</td>
               <td>${escapeHtml(formatTime(item.time))}</td>
             </tr>
@@ -445,7 +453,7 @@ function renderResults(results, type) {
     <table>
       <thead>
         <tr>
-          <th>Poř.</th>
+          <th>St. číslo</th>
           <th>SDH</th>
           <th>Levý proud</th>
           <th>Pravý proud</th>
@@ -453,9 +461,9 @@ function renderResults(results, type) {
         </tr>
       </thead>
       <tbody>
-        ${results.map((item, index) => `
+        ${results.map(item => `
           <tr>
-            <td>${escapeHtml(getPosition(item, index))}${Number.isFinite(item.parsedTime) ? "." : ""}</td>
+            <td>${escapeHtml(item.startNumber)}</td>
             <td>${escapeHtml(item.team)}</td>
             <td>${escapeHtml(item.left)}</td>
             <td>${escapeHtml(item.right)}</td>
@@ -511,6 +519,10 @@ async function refreshResults() {
       <p class="note">
         Výsledky se automaticky aktualizují každých 5 sekund.
       </p>
+
+      <button id="refresh-button" onclick="refreshResults()">
+        ↻ Aktualizovat výsledky
+      </button>
     `;
   } catch (error) {
     console.error("Chyba načítání výsledků:", error);
@@ -529,6 +541,9 @@ async function refreshResults() {
         <p class="note">
           Výsledky se nepodařilo načíst. Další pokus proběhne automaticky.
         </p>
+        <button onclick="refreshResults()">
+          ↻ Aktualizovat výsledky
+        </button>
       `;
     }
   } finally {
