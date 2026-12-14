@@ -214,7 +214,8 @@ function parseTime(value) {
     !text ||
     text === "-" ||
     text === "—" ||
-    text.toUpperCase() === "DNF"
+    text.toUpperCase() === "DNF" ||
+    text.toUpperCase() === "#REF!"
   ) {
     return Infinity;
   }
@@ -276,9 +277,10 @@ function extractResults(rows, type) {
 
     } else if (type === "relay") {
       const team = row[1] || "";
-      const attempt1 = row[4] || "";
-      const attempt2 = row[5] || "";
-      const time = row[6];
+      const attempt1 = row[2] || "";
+      const attempt2 = row[3] || "";
+      const time = row[4];
+      const rank = row[5] || "";
 
       if (!team) return;
 
@@ -289,7 +291,10 @@ function extractResults(rows, type) {
         attempt2,
         time,
         parsedTime: parseTime(time),
-        rank: row[7] || ""
+        rank:
+          rank === "#REF!" || rank === "-"
+            ? ""
+            : rank
       };
 
     } else {
@@ -314,8 +319,6 @@ function extractResults(rows, type) {
     results.push(item);
   });
 
-  // Nejmenší čas je první, největší poslední.
-  // Závodníci bez platného času jsou na konci.
   results.sort((a, b) => {
     const aValid = Number.isFinite(a.parsedTime);
     const bValid = Number.isFinite(b.parsedTime);
@@ -332,9 +335,18 @@ function extractResults(rows, type) {
 function getPosition(item, index) {
   if (!Number.isFinite(item.parsedTime)) return "—";
 
-  return item.rank && item.rank !== "-"
-    ? item.rank
-    : index + 1;
+  const rank = String(item.rank ?? "").trim();
+
+  if (
+    rank &&
+    rank !== "-" &&
+    rank !== "#REF!" &&
+    rank.toUpperCase() !== "N/A"
+  ) {
+    return rank;
+  }
+
+  return index + 1;
 }
 
 function categoryColor(category, index) {
@@ -454,9 +466,7 @@ function renderResults(results, type) {
               <td>${escapeHtml(item.team)}</td>
               <td>${escapeHtml(formatTime(item.attempt1))}</td>
               <td>${escapeHtml(formatTime(item.attempt2))}</td>
-              <td class="result-time">
-                ${escapeHtml(formatTime(item.time))}
-              </td>
+              <td class="result-time">${escapeHtml(formatTime(item.time))}</td>
               <td class="rank-cell">
                 ${escapeHtml(getPosition(item, index))}
                 ${Number.isFinite(item.parsedTime) ? "." : ""}
