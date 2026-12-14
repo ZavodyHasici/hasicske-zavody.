@@ -68,12 +68,11 @@ const disciplines = [
 ];
 
 const app = document.getElementById("app");
-const REFRESH_INTERVAL = 5000;
 
-let refreshTimer = null;
 let currentDiscipline = null;
 let currentCategory = null;
 let refreshVersion = 0;
+let loadingResults = false;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -148,9 +147,7 @@ async function loadCsvSheet(spreadsheetId, gid) {
     text.includes("<html") ||
     text.includes("accounts.google.com")
   ) {
-    throw new Error(
-      "Google nevrátil CSV data. Zkontroluj sdílení tabulky."
-    );
+    throw new Error("Google nevrátil CSV data. Zkontroluj sdílení tabulky.");
   }
 
   return parseCsv(text);
@@ -333,10 +330,9 @@ function categoryColor(category, index) {
 }
 
 function showHome() {
-  stopAutoRefresh();
-
   currentDiscipline = null;
   currentCategory = null;
+  refreshVersion++;
 
   app.innerHTML = `
     <h2>Vyber disciplínu</h2>
@@ -350,24 +346,19 @@ function showHome() {
         </button>
       `).join("")}
     </div>
-    <p class="note">
-      Výsledky se načítají přímo z výsledkových tabulek.
-    </p>
+    <p class="note">Výsledky se načítají přímo z výsledkových tabulek.</p>
   `;
 }
 
 function showCategories(disciplineIndex) {
-  stopAutoRefresh();
-
   currentDiscipline = null;
   currentCategory = null;
+  refreshVersion++;
 
   const discipline = disciplines[disciplineIndex];
 
   app.innerHTML = `
-    <button class="back" onclick="showHome()">
-      ← Zpět na disciplíny
-    </button>
+    <button class="back" onclick="showHome()">← Zpět na disciplíny</button>
     <h2>${escapeHtml(discipline.name)}</h2>
     <div class="grid">
       ${discipline.categories.map((category, index) => `
@@ -409,9 +400,7 @@ function renderResults(results, type) {
               <td>${escapeHtml(item.team)}</td>
               <td>${escapeHtml(formatTime(item.attempt1))}</td>
               <td>${escapeHtml(formatTime(item.attempt2))}</td>
-              <td class="result-time">
-                ${escapeHtml(formatTime(item.time))}
-              </td>
+              <td class="result-time">${escapeHtml(formatTime(item.time))}</td>
               <td class="rank-cell">
                 ${escapeHtml(getPosition(item, index))}
                 ${Number.isFinite(item.parsedTime) ? "." : ""}
@@ -426,16 +415,11 @@ function renderResults(results, type) {
   if (type === "relay") {
     return `
       <table>
-        <thead>
-          <tr><th>Poř.</th><th>SDH</th><th>Čas</th></tr>
-        </thead>
+        <thead><tr><th>Poř.</th><th>SDH</th><th>Čas</th></tr></thead>
         <tbody>
           ${results.map((item, index) => `
             <tr>
-              <td>
-                ${escapeHtml(getPosition(item, index))}
-                ${Number.isFinite(item.parsedTime) ? "." : ""}
-              </td>
+              <td>${escapeHtml(getPosition(item, index))}${Number.isFinite(item.parsedTime) ? "." : ""}</td>
               <td>${escapeHtml(item.team)}</td>
               <td>${escapeHtml(formatTime(item.time))}</td>
             </tr>
@@ -459,10 +443,7 @@ function renderResults(results, type) {
       <tbody>
         ${results.map((item, index) => `
           <tr>
-            <td>
-              ${escapeHtml(getPosition(item, index))}
-              ${Number.isFinite(item.parsedTime) ? "." : ""}
-            </td>
+            <td>${escapeHtml(getPosition(item, index))}${Number.isFinite(item.parsedTime) ? "." : ""}</td>
             <td>${escapeHtml(item.team)}</td>
             <td>${escapeHtml(item.left)}</td>
             <td>${escapeHtml(item.right)}</td>
@@ -474,35 +455,33 @@ function renderResults(results, type) {
   `;
 }
 
-function stopAutoRefresh() {
-  refreshVersion++;
-
-  if (refreshTimer) {
-    clearTimeout(refreshTimer);
-    refreshTimer = null;
-  }
-}
-
-async function refreshResults(version) {
+async function refreshResults() {
   if (
-    version !== refreshVersion ||
     currentDiscipline === null ||
-    currentCategory === null
+    currentCategory === null ||
+    loadingResults
   ) {
     return;
   }
 
+  loadingResults = true;
+
+  const version = ++refreshVersion;
   const disciplineIndex = currentDiscipline;
   const categoryIndex = currentCategory;
 
   const discipline = disciplines[disciplineIndex];
   const category = discipline.categories[categoryIndex];
 
+  const refreshButton = document.getElementById("refresh-button");
+
+  if (refreshButton) {
+    refreshButton.textContent = "Načítám...";
+    refreshButton.disabled = true;
+  }
+
   try {
-    const rows = await loadSheet(
-      discipline.spreadsheetId,
-      category
-    );
+    const rows = await loadSheet(discipline.spreadsheetId, category);
 
     if (
       version !== refreshVersion ||
@@ -515,11 +494,12 @@ async function refreshResults(version) {
     const results = extractResults(rows, discipline.type);
 
     app.innerHTML = `
-      <button
-        class="back"
-        onclick="showCategories(${disciplineIndex})"
-      >
+      <button class="back" onclick="showCategories(${disciplineIndex})">
         ← Zpět na kategorie
+      </button>
+
+      <button id="refresh-button" class="back" onclick="refreshResults()">
+        ↻ Aktualizovat výsledky (Enter)
       </button>
 
       <h2>${escapeHtml(discipline.name)}</h2>
@@ -528,65 +508,57 @@ async function refreshResults(version) {
       ${renderResults(results, discipline.type)}
 
       <p class="note">
-        Automatická aktualizace každých 5 sekund.
+        Aktualizace: stiskni ENTER nebo tlačítko Aktualizovat výsledky.
       </p>
     `;
   } catch (error) {
-    console.error("Chyba aktualizace výsledků:", error);
+    console.error("Chyba načítání výsledků:", error);
 
     if (version === refreshVersion) {
       app.innerHTML = `
-        <button
-          class="back"
-          onclick="showCategories(${disciplineIndex})"
-        >
+        <button class="back" onclick="showCategories(${disciplineIndex})">
           ← Zpět na kategorie
         </button>
-
+        <button id="refresh-button" class="back" onclick="refreshResults()">
+          ↻ Zkusit znovu
+        </button>
         <h2>${escapeHtml(discipline.name)}</h2>
         <h3>${escapeHtml(category.label)}</h3>
-
         <p class="note">
-          Výsledky se nepodařilo načíst. Zkusím to znovu.
+          Výsledky se nepodařilo načíst. Stiskni ENTER a zkus to znovu.
         </p>
       `;
     }
   } finally {
-    if (version === refreshVersion) {
-      refreshTimer = setTimeout(
-        () => refreshResults(version),
-        REFRESH_INTERVAL
-      );
-    }
+    loadingResults = false;
   }
 }
 
 function showResults(disciplineIndex, categoryIndex) {
-  stopAutoRefresh();
-
   currentDiscipline = disciplineIndex;
   currentCategory = categoryIndex;
 
-  const version = refreshVersion;
-
-  const discipline = disciplines[disciplineIndex];
-  const category = discipline.categories[categoryIndex];
-
   app.innerHTML = `
-    <button
-      class="back"
-      onclick="showCategories(${disciplineIndex})"
-    >
+    <button class="back" onclick="showCategories(${disciplineIndex})">
       ← Zpět na kategorie
     </button>
-
-    <h2>${escapeHtml(discipline.name)}</h2>
-    <h3>${escapeHtml(category.label)}</h3>
-
+    <h2>${escapeHtml(disciplines[disciplineIndex].name)}</h2>
+    <h3>${escapeHtml(disciplines[disciplineIndex].categories[categoryIndex].label)}</h3>
     <p class="note">Načítám výsledky…</p>
   `;
 
-  refreshResults(version);
+  refreshResults();
 }
+
+document.addEventListener("keydown", event => {
+  if (
+    event.key === "Enter" &&
+    currentDiscipline !== null &&
+    currentCategory !== null
+  ) {
+    event.preventDefault();
+    refreshResults();
+  }
+});
 
 showHome();
