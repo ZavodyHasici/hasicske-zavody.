@@ -81,6 +81,19 @@ button {
   margin-bottom: 12px;
 }
 
+/* Zvýraznění výsledků */
+.result-time {
+  background-color: #ffeb3b !important;
+  color: #000000 !important;
+  font-weight: bold !important;
+}
+
+.rank-cell {
+  background-color: #e60000 !important;
+  color: #ffffff !important;
+  font-weight: bold !important;
+}
+
 /* Tabulka výsledků */
 table {
   width: 100%;
