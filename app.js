@@ -73,6 +73,14 @@ let currentDiscipline = null;
 let currentCategory = null;
 let refreshVersion = 0;
 let loadingResults = false;
+let refreshTimer = null;
+
+function stopAutoRefresh() {
+  if (refreshTimer !== null) {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+}
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -330,6 +338,8 @@ function categoryColor(category, index) {
 }
 
 function showHome() {
+  stopAutoRefresh();
+
   currentDiscipline = null;
   currentCategory = null;
   refreshVersion++;
@@ -351,6 +361,8 @@ function showHome() {
 }
 
 function showCategories(disciplineIndex) {
+  stopAutoRefresh();
+
   currentDiscipline = null;
   currentCategory = null;
   refreshVersion++;
@@ -473,13 +485,6 @@ async function refreshResults() {
   const discipline = disciplines[disciplineIndex];
   const category = discipline.categories[categoryIndex];
 
-  const refreshButton = document.getElementById("refresh-button");
-
-  if (refreshButton) {
-    refreshButton.textContent = "Načítám...";
-    refreshButton.disabled = true;
-  }
-
   try {
     const rows = await loadSheet(discipline.spreadsheetId, category);
 
@@ -498,34 +503,31 @@ async function refreshResults() {
         ← Zpět na kategorie
       </button>
 
-      <button id="refresh-button" class="back" onclick="refreshResults()">
-        ↻ Aktualizovat výsledky (Enter)
-      </button>
-
       <h2>${escapeHtml(discipline.name)}</h2>
       <h3>${escapeHtml(category.label)}</h3>
 
       ${renderResults(results, discipline.type)}
 
       <p class="note">
-        Aktualizace: stiskni ENTER nebo tlačítko Aktualizovat výsledky.
+        Výsledky se automaticky aktualizují každých 5 sekund.
       </p>
     `;
   } catch (error) {
     console.error("Chyba načítání výsledků:", error);
 
-    if (version === refreshVersion) {
+    if (
+      version === refreshVersion &&
+      currentDiscipline === disciplineIndex &&
+      currentCategory === categoryIndex
+    ) {
       app.innerHTML = `
         <button class="back" onclick="showCategories(${disciplineIndex})">
           ← Zpět na kategorie
         </button>
-        <button id="refresh-button" class="back" onclick="refreshResults()">
-          ↻ Zkusit znovu
-        </button>
         <h2>${escapeHtml(discipline.name)}</h2>
         <h3>${escapeHtml(category.label)}</h3>
         <p class="note">
-          Výsledky se nepodařilo načíst. Stiskni ENTER a zkus to znovu.
+          Výsledky se nepodařilo načíst. Další pokus proběhne automaticky.
         </p>
       `;
     }
@@ -535,6 +537,8 @@ async function refreshResults() {
 }
 
 function showResults(disciplineIndex, categoryIndex) {
+  stopAutoRefresh();
+
   currentDiscipline = disciplineIndex;
   currentCategory = categoryIndex;
 
@@ -548,17 +552,10 @@ function showResults(disciplineIndex, categoryIndex) {
   `;
 
   refreshResults();
-}
 
-document.addEventListener("keydown", event => {
-  if (
-    event.key === "Enter" &&
-    currentDiscipline !== null &&
-    currentCategory !== null
-  ) {
-    event.preventDefault();
+  refreshTimer = setInterval(() => {
     refreshResults();
-  }
-});
+  }, 5000);
+}
 
 showHome();
