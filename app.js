@@ -1,3 +1,4 @@
+
 const disciplines = [
   {
     name: "Běh na 60 m",
@@ -106,7 +107,10 @@ function parseCsv(text) {
     } else if (character === "," && !insideQuotes) {
       row.push(cell);
       cell = "";
-    } else if ((character === "\n" || character === "\r") && !insideQuotes) {
+    } else if (
+      (character === "\n" || character === "\r") &&
+      !insideQuotes
+    ) {
       if (character === "\r" && nextCharacter === "\n") i++;
       row.push(cell);
       if (row.some(value => value.trim() !== "")) rows.push(row);
@@ -119,64 +123,117 @@ function parseCsv(text) {
 
   row.push(cell);
   if (row.some(value => value.trim() !== "")) rows.push(row);
+
   return rows;
 }
 
 async function loadCsvSheet(spreadsheetId, gid) {
-  const url = new URL(`https://docs.google.com/spreadsheets/d/${spreadsheetId}/export`);
+  const url = new URL(
+    `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export`
+  );
+
   url.searchParams.set("format", "csv");
   url.searchParams.set("gid", gid);
   url.searchParams.set("_", Date.now().toString());
 
   const response = await fetch(url.toString(), { cache: "no-store" });
-  if (!response.ok) throw new Error("CSV tabulku se nepodařilo načíst.");
+
+  if (!response.ok) {
+    throw new Error("CSV tabulku se nepodařilo načíst.");
+  }
 
   const text = await response.text();
-  if (text.includes("<html") || text.includes("accounts.google.com")) {
-    throw new Error("Google nevrátil CSV data. Zkontroluj sdílení tabulky.");
+
+  if (
+    text.includes("<html") ||
+    text.includes("accounts.google.com")
+  ) {
+    throw new Error(
+      "Google nevrátil CSV data. Zkontroluj sdílení tabulky."
+    );
   }
+
   return parseCsv(text);
 }
 
 async function loadGvizSheet(spreadsheetId, category) {
-  const url = new URL(`https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq`);
+  const url = new URL(
+    `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq`
+  );
+
   url.searchParams.set("tqx", "out:json");
   url.searchParams.set("sheet", category.sheet);
   url.searchParams.set("_", Date.now().toString());
 
   const response = await fetch(url.toString(), { cache: "no-store" });
-  if (!response.ok) throw new Error("Tabulku se nepodařilo načíst.");
+
+  if (!response.ok) {
+    throw new Error("Tabulku se nepodařilo načíst.");
+  }
 
   const text = await response.text();
-  const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/);
-  if (!match) throw new Error("Google Sheets nevrátil platná data.");
+
+  const match = text.match(
+    /google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/
+  );
+
+  if (!match) {
+    throw new Error("Google Sheets nevrátil platná data.");
+  }
 
   const data = JSON.parse(match[1]);
-  if (data.status === "error") throw new Error("Google Sheets vrátil chybu při načítání.");
 
-  return (data.table.rows || []).map(row => (row.c || []).map(cell => cell ? cell.v : ""));
+  if (data.status === "error") {
+    throw new Error("Google Sheets vrátil chybu při načítání.");
+  }
+
+  return (data.table.rows || []).map(row =>
+    (row.c || []).map(cell => cell ? cell.v : "")
+  );
 }
 
 async function loadSheet(spreadsheetId, category) {
-  if (category.gid !== undefined) return loadCsvSheet(spreadsheetId, category.gid);
+  if (category.gid !== undefined) {
+    return loadCsvSheet(spreadsheetId, category.gid);
+  }
+
   return loadGvizSheet(spreadsheetId, category);
 }
 
 function parseTime(value) {
   if (value === null || value === undefined) return Infinity;
+
   const text = String(value).trim();
 
-  if (!text || text === "-" || text === "—" || text.toUpperCase() === "DNF") {
+  if (
+    !text ||
+    text === "-" ||
+    text === "—" ||
+    text.toUpperCase() === "DNF"
+  ) {
     return Infinity;
   }
 
   const number = Number(text.replace(",", "."));
-  return Number.isFinite(number) && number > 0 ? number : Infinity;
+
+  return Number.isFinite(number) && number > 0
+    ? number
+    : Infinity;
 }
 
 function formatTime(value) {
-  if (value === null || value === undefined || String(value).trim() === "") return "—";
-  if (typeof value === "number") return value.toFixed(2).replace(".", ",");
+  if (
+    value === null ||
+    value === undefined ||
+    String(value).trim() === ""
+  ) {
+    return "—";
+  }
+
+  if (typeof value === "number") {
+    return value.toFixed(2).replace(".", ",");
+  }
+
   return String(value);
 }
 
@@ -185,7 +242,10 @@ function extractResults(rows, type) {
 
   rows.forEach(row => {
     const startNumber = row[0];
-    const start = Number(String(startNumber ?? "").trim().replace(",", "."));
+    const start = Number(
+      String(startNumber ?? "").trim().replace(",", ".")
+    );
+
     if (!Number.isFinite(start) || start <= 0) return;
 
     let item;
@@ -199,8 +259,11 @@ function extractResults(rows, type) {
       if (!surname && !firstName && !team) return;
 
       item = {
+        startNumber: String(startNumber),
         name: `${surname} ${firstName}`.trim(),
         team,
+        attempt1: row[4] || "",
+        attempt2: row[5] || "",
         time,
         parsedTime: parseTime(time),
         rank: row[7] || ""
@@ -208,6 +271,7 @@ function extractResults(rows, type) {
     } else if (type === "relay") {
       const team = row[1] || "";
       const time = row[4];
+
       if (!team) return;
 
       item = {
@@ -221,6 +285,7 @@ function extractResults(rows, type) {
       const left = row[2] || "";
       const right = row[3] || "";
       const time = row[4];
+
       if (!team) return;
 
       item = {
@@ -233,15 +298,16 @@ function extractResults(rows, type) {
       };
     }
 
-    // Platné časy budou první; neplatné a prázdné pokusy zůstanou na konci.
     results.push(item);
   });
 
   results.sort((a, b) => {
     const aValid = Number.isFinite(a.parsedTime);
     const bValid = Number.isFinite(b.parsedTime);
+
     if (aValid !== bValid) return aValid ? -1 : 1;
     if (!aValid) return 0;
+
     return a.parsedTime - b.parsedTime;
   });
 
@@ -250,7 +316,10 @@ function extractResults(rows, type) {
 
 function getPosition(item, index) {
   if (!Number.isFinite(item.parsedTime)) return "—";
-  return item.rank && item.rank !== "-" ? item.rank : index + 1;
+
+  return item.rank && item.rank !== "-"
+    ? item.rank
+    : index + 1;
 }
 
 function categoryColor(category, index) {
@@ -265,6 +334,7 @@ function categoryColor(category, index) {
 
 function showHome() {
   stopAutoRefresh();
+
   currentDiscipline = null;
   currentCategory = null;
 
@@ -272,30 +342,39 @@ function showHome() {
     <h2>Vyber disciplínu</h2>
     <div class="grid">
       ${disciplines.map((discipline, index) => `
-        <button class="${["green", "blue", "purple", "orange", "lightblue"][index]}"
-          onclick="showCategories(${index})">
+        <button
+          class="${["green", "blue", "purple", "orange", "lightblue"][index]}"
+          onclick="showCategories(${index})"
+        >
           ${escapeHtml(discipline.name)}
         </button>
       `).join("")}
     </div>
-    <p class="note">Výsledky se načítají přímo z výsledkových tabulek.</p>
+    <p class="note">
+      Výsledky se načítají přímo z výsledkových tabulek.
+    </p>
   `;
 }
 
 function showCategories(disciplineIndex) {
   stopAutoRefresh();
+
   currentDiscipline = null;
   currentCategory = null;
 
   const discipline = disciplines[disciplineIndex];
 
   app.innerHTML = `
-    <button class="back" onclick="showHome()">← Zpět na disciplíny</button>
+    <button class="back" onclick="showHome()">
+      ← Zpět na disciplíny
+    </button>
     <h2>${escapeHtml(discipline.name)}</h2>
     <div class="grid">
       ${discipline.categories.map((category, index) => `
-        <button class="${categoryColor(category, index)}"
-          onclick="showResults(${disciplineIndex}, ${index})">
+        <button
+          class="${categoryColor(category, index)}"
+          onclick="showResults(${disciplineIndex}, ${index})"
+        >
           ${escapeHtml(category.label)}
         </button>
       `).join("")}
@@ -311,14 +390,32 @@ function renderResults(results, type) {
   if (type === "run") {
     return `
       <table class="runner-table">
-        <thead><tr><th>Poř.</th><th>Jméno</th><th>SDH</th><th>Čas</th></tr></thead>
+        <thead>
+          <tr>
+            <th>St. číslo</th>
+            <th>Jméno</th>
+            <th>SDH</th>
+            <th>Pokus 1</th>
+            <th>Pokus 2</th>
+            <th>Výsledný čas</th>
+            <th>Umístění</th>
+          </tr>
+        </thead>
         <tbody>
           ${results.map((item, index) => `
             <tr>
-              <td>${escapeHtml(getPosition(item, index))}${Number.isFinite(item.parsedTime) ? "." : ""}</td>
+              <td>${escapeHtml(item.startNumber)}</td>
               <td>${escapeHtml(item.name)}</td>
               <td>${escapeHtml(item.team)}</td>
-              <td>${escapeHtml(formatTime(item.time))}</td>
+              <td>${escapeHtml(formatTime(item.attempt1))}</td>
+              <td>${escapeHtml(formatTime(item.attempt2))}</td>
+              <td class="result-time">
+                ${escapeHtml(formatTime(item.time))}
+              </td>
+              <td class="rank-cell">
+                ${escapeHtml(getPosition(item, index))}
+                ${Number.isFinite(item.parsedTime) ? "." : ""}
+              </td>
             </tr>
           `).join("")}
         </tbody>
@@ -329,11 +426,16 @@ function renderResults(results, type) {
   if (type === "relay") {
     return `
       <table>
-        <thead><tr><th>Poř.</th><th>SDH</th><th>Čas</th></tr></thead>
+        <thead>
+          <tr><th>Poř.</th><th>SDH</th><th>Čas</th></tr>
+        </thead>
         <tbody>
           ${results.map((item, index) => `
             <tr>
-              <td>${escapeHtml(getPosition(item, index))}${Number.isFinite(item.parsedTime) ? "." : ""}</td>
+              <td>
+                ${escapeHtml(getPosition(item, index))}
+                ${Number.isFinite(item.parsedTime) ? "." : ""}
+              </td>
               <td>${escapeHtml(item.team)}</td>
               <td>${escapeHtml(formatTime(item.time))}</td>
             </tr>
@@ -345,11 +447,22 @@ function renderResults(results, type) {
 
   return `
     <table>
-      <thead><tr><th>Poř.</th><th>SDH</th><th>Levý proud</th><th>Pravý proud</th><th>Čas</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Poř.</th>
+          <th>SDH</th>
+          <th>Levý proud</th>
+          <th>Pravý proud</th>
+          <th>Čas</th>
+        </tr>
+      </thead>
       <tbody>
         ${results.map((item, index) => `
           <tr>
-            <td>${escapeHtml(getPosition(item, index))}${Number.isFinite(item.parsedTime) ? "." : ""}</td>
+            <td>
+              ${escapeHtml(getPosition(item, index))}
+              ${Number.isFinite(item.parsedTime) ? "." : ""}
+            </td>
             <td>${escapeHtml(item.team)}</td>
             <td>${escapeHtml(item.left)}</td>
             <td>${escapeHtml(item.right)}</td>
@@ -363,6 +476,7 @@ function renderResults(results, type) {
 
 function stopAutoRefresh() {
   refreshVersion++;
+
   if (refreshTimer) {
     clearTimeout(refreshTimer);
     refreshTimer = null;
@@ -370,59 +484,105 @@ function stopAutoRefresh() {
 }
 
 async function refreshResults(version) {
-  if (version !== refreshVersion || currentDiscipline === null || currentCategory === null) return;
+  if (
+    version !== refreshVersion ||
+    currentDiscipline === null ||
+    currentCategory === null
+  ) {
+    return;
+  }
 
   const disciplineIndex = currentDiscipline;
   const categoryIndex = currentCategory;
+
   const discipline = disciplines[disciplineIndex];
   const category = discipline.categories[categoryIndex];
 
   try {
-    const rows = await loadSheet(discipline.spreadsheetId, category);
+    const rows = await loadSheet(
+      discipline.spreadsheetId,
+      category
+    );
 
-    if (version !== refreshVersion ||
-        currentDiscipline !== disciplineIndex ||
-        currentCategory !== categoryIndex) return;
+    if (
+      version !== refreshVersion ||
+      currentDiscipline !== disciplineIndex ||
+      currentCategory !== categoryIndex
+    ) {
+      return;
+    }
 
     const results = extractResults(rows, discipline.type);
 
     app.innerHTML = `
-      <button class="back" onclick="showCategories(${disciplineIndex})">← Zpět na kategorie</button>
+      <button
+        class="back"
+        onclick="showCategories(${disciplineIndex})"
+      >
+        ← Zpět na kategorie
+      </button>
+
       <h2>${escapeHtml(discipline.name)}</h2>
       <h3>${escapeHtml(category.label)}</h3>
+
       ${renderResults(results, discipline.type)}
-      <p class="note">Automatická aktualizace každých 5 sekund.</p>
+
+      <p class="note">
+        Automatická aktualizace každých 5 sekund.
+      </p>
     `;
   } catch (error) {
     console.error("Chyba aktualizace výsledků:", error);
+
     if (version === refreshVersion) {
       app.innerHTML = `
-        <button class="back" onclick="showCategories(${disciplineIndex})">← Zpět na kategorie</button>
+        <button
+          class="back"
+          onclick="showCategories(${disciplineIndex})"
+        >
+          ← Zpět na kategorie
+        </button>
+
         <h2>${escapeHtml(discipline.name)}</h2>
         <h3>${escapeHtml(category.label)}</h3>
-        <p class="note">Výsledky se nepodařilo načíst. Zkusím to znovu.</p>
+
+        <p class="note">
+          Výsledky se nepodařilo načíst. Zkusím to znovu.
+        </p>
       `;
     }
   } finally {
     if (version === refreshVersion) {
-      refreshTimer = setTimeout(() => refreshResults(version), REFRESH_INTERVAL);
+      refreshTimer = setTimeout(
+        () => refreshResults(version),
+        REFRESH_INTERVAL
+      );
     }
   }
 }
 
 function showResults(disciplineIndex, categoryIndex) {
   stopAutoRefresh();
+
   currentDiscipline = disciplineIndex;
   currentCategory = categoryIndex;
 
   const version = refreshVersion;
+
   const discipline = disciplines[disciplineIndex];
   const category = discipline.categories[categoryIndex];
 
   app.innerHTML = `
-    <button class="back" onclick="showCategories(${disciplineIndex})">← Zpět na kategorie</button>
+    <button
+      class="back"
+      onclick="showCategories(${disciplineIndex})"
+    >
+      ← Zpět na kategorie
+    </button>
+
     <h2>${escapeHtml(discipline.name)}</h2>
     <h3>${escapeHtml(category.label)}</h3>
+
     <p class="note">Načítám výsledky…</p>
   `;
 
