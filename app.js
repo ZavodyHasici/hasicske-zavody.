@@ -273,19 +273,25 @@ function extractResults(rows, type) {
         parsedTime: parseTime(time),
         rank: row[7] || ""
       };
+
     } else if (type === "relay") {
       const team = row[1] || "";
-      const time = row[4];
+      const attempt1 = row[4] || "";
+      const attempt2 = row[5] || "";
+      const time = row[6];
 
       if (!team) return;
 
       item = {
         startNumber: String(startNumber),
         team,
+        attempt1,
+        attempt2,
         time,
         parsedTime: parseTime(time),
-        rank: row[5] || ""
+        rank: row[7] || ""
       };
+
     } else {
       const team = row[1] || "";
       const left = row[2] || "";
@@ -308,6 +314,8 @@ function extractResults(rows, type) {
     results.push(item);
   });
 
+  // Nejmenší čas je první, největší poslední.
+  // Závodníci bez platného času jsou na konci.
   results.sort((a, b) => {
     const aValid = Number.isFinite(a.parsedTime);
     const bValid = Number.isFinite(b.parsedTime);
@@ -428,20 +436,31 @@ function renderResults(results, type) {
 
   if (type === "relay") {
     return `
-      <table>
+      <table class="runner-table">
         <thead>
           <tr>
             <th>St. číslo</th>
             <th>SDH</th>
-            <th>Čas</th>
+            <th>Pokus 1</th>
+            <th>Pokus 2</th>
+            <th>Výsledný čas</th>
+            <th>Umístění</th>
           </tr>
         </thead>
         <tbody>
-          ${results.map(item => `
+          ${results.map((item, index) => `
             <tr>
               <td>${escapeHtml(item.startNumber)}</td>
               <td>${escapeHtml(item.team)}</td>
-              <td>${escapeHtml(formatTime(item.time))}</td>
+              <td>${escapeHtml(formatTime(item.attempt1))}</td>
+              <td>${escapeHtml(formatTime(item.attempt2))}</td>
+              <td class="result-time">
+                ${escapeHtml(formatTime(item.time))}
+              </td>
+              <td class="rank-cell">
+                ${escapeHtml(getPosition(item, index))}
+                ${Number.isFinite(item.parsedTime) ? "." : ""}
+              </td>
             </tr>
           `).join("")}
         </tbody>
