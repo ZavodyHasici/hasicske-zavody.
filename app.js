@@ -298,10 +298,19 @@ function extractResults(rows, type) {
       };
 
     } else {
+      // Požární útok:
+      // 0 = St. číslo
+      // 1 = SDH
+      // 2 = Levý proud
+      // 3 = Pravý proud
+      // 4 = Výsledný čas
+      // 5 = Umístění
+
       const team = row[1] || "";
       const left = row[2] || "";
       const right = row[3] || "";
       const time = row[4];
+      const rank = row[5] || "";
 
       if (!team) return;
 
@@ -312,7 +321,10 @@ function extractResults(rows, type) {
         right,
         time,
         parsedTime: parseTime(time),
-        rank: row[5] || ""
+        rank:
+          rank === "#REF!" || rank === "-"
+            ? ""
+            : rank
       };
     }
 
@@ -478,25 +490,31 @@ function renderResults(results, type) {
     `;
   }
 
+  // Výsledky požárního útoku
   return `
-    <table>
+    <table class="runner-table">
       <thead>
         <tr>
           <th>St. číslo</th>
           <th>SDH</th>
           <th>Levý proud</th>
           <th>Pravý proud</th>
-          <th>Čas</th>
+          <th>Výsledný čas</th>
+          <th>Umístění</th>
         </tr>
       </thead>
       <tbody>
-        ${results.map(item => `
+        ${results.map((item, index) => `
           <tr>
             <td>${escapeHtml(item.startNumber)}</td>
             <td>${escapeHtml(item.team)}</td>
-            <td>${escapeHtml(item.left)}</td>
-            <td>${escapeHtml(item.right)}</td>
-            <td>${escapeHtml(formatTime(item.time))}</td>
+            <td>${escapeHtml(formatTime(item.left))}</td>
+            <td>${escapeHtml(formatTime(item.right))}</td>
+            <td class="result-time">${escapeHtml(formatTime(item.time))}</td>
+            <td class="rank-cell">
+              ${escapeHtml(getPosition(item, index))}
+              ${Number.isFinite(item.parsedTime) ? "." : ""}
+            </td>
           </tr>
         `).join("")}
       </tbody>
