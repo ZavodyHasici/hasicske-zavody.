@@ -75,7 +75,7 @@ let refreshVersion = 0;
 let loadingResults = false;
 let refreshTimer = null;
 
-const REFRESH_INTERVAL = 15000;
+const REFRESH_INTERVAL = 30000;
 
 function stopAutoRefresh() {
   if (refreshTimer !== null) {
@@ -557,7 +557,7 @@ async function refreshResults() {
       ${renderResults(results, discipline.type)}
 
       <p class="note">
-        Výsledky se automaticky aktualizují každých 15 sekund.
+        Výsledky se automaticky aktualizují každých 30 sekund.
       </p>
 
       <button id="refresh-button" onclick="refreshResults()">
