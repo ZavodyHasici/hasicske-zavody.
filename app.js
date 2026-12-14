@@ -75,6 +75,7 @@ let refreshVersion = 0;
 let loadingResults = false;
 let refreshTimer = null;
 
+// AUTOMATICKÁ AKTUALIZACE – 5 SEKUND
 const REFRESH_INTERVAL = 5000;
 
 function stopAutoRefresh() {
@@ -282,9 +283,7 @@ function extractResults(rows, type) {
       const team = row[3] || "";
       const time = row[6];
 
-      if (!surname && !firstName && !team) {
-        return;
-      }
+      if (!surname && !firstName && !team) return;
 
       item = {
         startNumber: String(startNumber),
@@ -313,10 +312,7 @@ function extractResults(rows, type) {
         attempt2,
         time,
         parsedTime: parseTime(time),
-        rank:
-          rank === "#REF!" || rank === "-"
-            ? ""
-            : rank
+        rank: rank === "#REF!" || rank === "-" ? "" : rank
       };
 
     } else {
@@ -335,10 +331,7 @@ function extractResults(rows, type) {
         right,
         time,
         parsedTime: parseTime(time),
-        rank:
-          rank === "#REF!" || rank === "-"
-            ? ""
-            : rank
+        rank: rank === "#REF!" || rank === "-" ? "" : rank
       };
     }
 
@@ -349,10 +342,7 @@ function extractResults(rows, type) {
     const aValid = Number.isFinite(a.parsedTime);
     const bValid = Number.isFinite(b.parsedTime);
 
-    if (aValid !== bValid) {
-      return aValid ? -1 : 1;
-    }
-
+    if (aValid !== bValid) return aValid ? -1 : 1;
     if (!aValid) return 0;
 
     return a.parsedTime - b.parsedTime;
@@ -362,9 +352,7 @@ function extractResults(rows, type) {
 }
 
 function getPosition(item, index) {
-  if (!Number.isFinite(item.parsedTime)) {
-    return "—";
-  }
+  if (!Number.isFinite(item.parsedTime)) return "—";
 
   const rank = String(item.rank ?? "").trim();
 
@@ -383,17 +371,9 @@ function getPosition(item, index) {
 function categoryColor(category, index) {
   const label = category.label.toLocaleLowerCase("cs");
 
-  if (label.includes("přípravka")) {
-    return "lightblue";
-  }
-
-  if (/(dívk|dorostenk|ženy)/.test(label)) {
-    return "yellow";
-  }
-
-  if (/(chlap|dorosten|muži)/.test(label)) {
-    return "green";
-  }
+  if (label.includes("přípravka")) return "lightblue";
+  if (/(dívk|dorostenk|ženy)/.test(label)) return "yellow";
+  if (/(chlap|dorosten|muži)/.test(label)) return "green";
 
   return index % 2 === 0 ? "purple" : "orange";
 }
@@ -477,7 +457,6 @@ function renderResults(results, type) {
             <th>Umístění</th>
           </tr>
         </thead>
-
         <tbody>
           ${results.map((item, index) => `
             <tr>
@@ -486,9 +465,7 @@ function renderResults(results, type) {
               <td>${escapeHtml(item.team)}</td>
               <td>${escapeHtml(formatTime(item.attempt1))}</td>
               <td>${escapeHtml(formatTime(item.attempt2))}</td>
-              <td class="result-time">
-                ${escapeHtml(formatTime(item.time))}
-              </td>
+              <td class="result-time">${escapeHtml(formatTime(item.time))}</td>
               <td class="rank-cell">
                 ${escapeHtml(getPosition(item, index))}
                 ${Number.isFinite(item.parsedTime) ? "." : ""}
@@ -513,7 +490,6 @@ function renderResults(results, type) {
             <th>Umístění</th>
           </tr>
         </thead>
-
         <tbody>
           ${results.map((item, index) => `
             <tr>
@@ -521,9 +497,7 @@ function renderResults(results, type) {
               <td>${escapeHtml(item.team)}</td>
               <td>${escapeHtml(formatTime(item.attempt1))}</td>
               <td>${escapeHtml(formatTime(item.attempt2))}</td>
-              <td class="result-time">
-                ${escapeHtml(formatTime(item.time))}
-              </td>
+              <td class="result-time">${escapeHtml(formatTime(item.time))}</td>
               <td class="rank-cell">
                 ${escapeHtml(getPosition(item, index))}
                 ${Number.isFinite(item.parsedTime) ? "." : ""}
@@ -547,7 +521,6 @@ function renderResults(results, type) {
           <th>Umístění</th>
         </tr>
       </thead>
-
       <tbody>
         ${results.map((item, index) => `
           <tr>
@@ -555,9 +528,7 @@ function renderResults(results, type) {
             <td>${escapeHtml(item.team)}</td>
             <td>${escapeHtml(formatTime(item.left))}</td>
             <td>${escapeHtml(formatTime(item.right))}</td>
-            <td class="result-time">
-              ${escapeHtml(formatTime(item.time))}
-            </td>
+            <td class="result-time">${escapeHtml(formatTime(item.time))}</td>
             <td class="rank-cell">
               ${escapeHtml(getPosition(item, index))}
               ${Number.isFinite(item.parsedTime) ? "." : ""}
@@ -588,10 +559,7 @@ async function refreshResults() {
   const category = discipline.categories[categoryIndex];
 
   try {
-    const rows = await loadSheet(
-      discipline.spreadsheetId,
-      category
-    );
+    const rows = await loadSheet(discipline.spreadsheetId, category);
 
     if (
       version !== refreshVersion ||
@@ -620,10 +588,7 @@ async function refreshResults() {
         Výsledky se automaticky aktualizují každých 5 sekund.
       </p>
 
-      <button
-        id="refresh-button"
-        onclick="refreshResults()"
-      >
+      <button onclick="refreshResults()">
         ↻ Aktualizovat výsledky
       </button>
     `;
@@ -690,9 +655,8 @@ function showResults(disciplineIndex, categoryIndex) {
 
   refreshResults();
 
-  refreshTimer = setInterval(() => {
-    refreshResults();
-  }, REFRESH_INTERVAL);
+  // OBNOVENÍ KAŽDÝCH 5 SEKUND
+  refreshTimer = setInterval(refreshResults, 5000);
 }
 
 showHome();
