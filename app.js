@@ -399,9 +399,6 @@ function showHome() {
       `).join("")}
     </div>
 
-    <p class="note">
-      Výsledky se načítají přímo z výsledkových tabulek.
-    </p>
   `;
 }
 
@@ -584,13 +581,6 @@ async function refreshResults() {
 
       ${renderResults(results, discipline.type)}
 
-      <p class="note">
-        Výsledky se automaticky aktualizují každých 5 sekund.
-      </p>
-
-      <button onclick="refreshResults()">
-        ↻ Aktualizovat výsledky
-      </button>
     `;
 
   } catch (error) {
@@ -617,9 +607,6 @@ async function refreshResults() {
           Další pokus proběhne automaticky.
         </p>
 
-        <button onclick="refreshResults()">
-          ↻ Aktualizovat výsledky
-        </button>
       `;
     }
 
