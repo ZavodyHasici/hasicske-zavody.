@@ -298,6 +298,7 @@ function extractResults(rows, type) {
       const team = row[3] || "";
       const time = row[6];
 
+      // Závodník se zobrazí po vyplnění jména nebo příjmení.
       if (
         !String(surname).trim() &&
         !String(firstName).trim()
@@ -323,6 +324,7 @@ function extractResults(rows, type) {
       const time = row[4];
       const rank = row[5] || "";
 
+      // Družstvo se zobrazí po vyplnění SDH.
       if (!String(team).trim()) return;
 
       item = {
@@ -342,6 +344,7 @@ function extractResults(rows, type) {
       const time = row[4];
       const rank = row[5] || "";
 
+      // Družstvo se zobrazí po vyplnění SDH.
       if (!String(team).trim()) return;
 
       item = {
@@ -406,7 +409,7 @@ function showHome() {
   refreshVersion++;
 
   app.innerHTML = `
-    <h2>Vyber disciplínu</h2>
+    <h2>Výběr disciplíny</h2>
 
     <div class="grid">
       ${disciplines.map((discipline, index) => `
