@@ -1,4 +1,3 @@
-
 const disciplines = [
   {
     name: "Běh na 60 m",
@@ -29,7 +28,7 @@ const disciplines = [
       { label: "Starší dorostenky", sheet: "St.dorky" },
       { label: "Starší dorostenci", sheet: "St.dorci" },
       { label: "Ženy", sheet: "Ženy" },
-      { label: "Muži", sheet: "Muži" }
+      { label: "Muži", gid: "561580774" }
     ]
   },
   {
@@ -75,7 +74,6 @@ let refreshVersion = 0;
 let loadingResults = false;
 let refreshTimer = null;
 
-// AUTOMATICKÁ AKTUALIZACE – 5 SEKUND
 const REFRESH_INTERVAL = 5000;
 
 function stopAutoRefresh() {
@@ -122,6 +120,7 @@ function parseCsv(text) {
       !insideQuotes
     ) {
       if (character === "\r" && nextCharacter === "\n") i++;
+
       row.push(cell);
 
       if (row.some(value => value.trim() !== "")) {
@@ -181,7 +180,14 @@ async function loadGvizSheet(spreadsheetId, category) {
   );
 
   url.searchParams.set("tqx", "out:json");
-  url.searchParams.set("sheet", category.sheet);
+
+  // Pokud je uveden gid, načte se konkrétní list podle jeho ID.
+  if (category.gid !== undefined) {
+    url.searchParams.set("gid", category.gid);
+  } else {
+    url.searchParams.set("sheet", category.sheet);
+  }
+
   url.searchParams.set("_", Date.now().toString());
 
   const response = await fetch(url.toString(), {
@@ -214,10 +220,12 @@ async function loadGvizSheet(spreadsheetId, category) {
 }
 
 async function loadSheet(spreadsheetId, category) {
-  if (category.gid !== undefined) {
+  // Běh na 60 m používá CSV.
+  if (spreadsheetId === "1Fy6IJQg7VmU2mpLRCd9mEC9Yq9yQpSUSj80Ro2-Kef0") {
     return loadCsvSheet(spreadsheetId, category.gid);
   }
 
+  // Ostatní disciplíny používají Google Visualization.
   return loadGvizSheet(spreadsheetId, category);
 }
 
@@ -286,8 +294,9 @@ function extractResults(rows, type) {
       const team = row[3] || "";
       const time = row[6];
 
-      // Běh: řádek zobrazit pouze po vyplnění jména nebo příjmení závodníka.
-      if (!String(surname).trim() && !String(firstName).trim()) return;
+      if (!String(surname).trim() && !String(firstName).trim()) {
+        return;
+      }
 
       item = {
         startNumber: String(startNumber),
@@ -307,7 +316,6 @@ function extractResults(rows, type) {
       const time = row[4];
       const rank = row[5] || "";
 
-      // Štafety a požární útok: řádek zobrazit až po vyplnění SDH.
       if (!String(team).trim()) return;
 
       item = {
@@ -327,7 +335,6 @@ function extractResults(rows, type) {
       const time = row[4];
       const rank = row[5] || "";
 
-      // Štafety a požární útok: řádek zobrazit až po vyplnění SDH.
       if (!String(team).trim()) return;
 
       item = {
@@ -404,7 +411,6 @@ function showHome() {
         </button>
       `).join("")}
     </div>
-
   `;
 }
 
@@ -586,7 +592,6 @@ async function refreshResults() {
       <h3>${escapeHtml(category.label)}</h3>
 
       ${renderResults(results, discipline.type)}
-
     `;
 
   } catch (error) {
@@ -612,7 +617,6 @@ async function refreshResults() {
           Výsledky se nepodařilo načíst.
           Další pokus proběhne automaticky.
         </p>
-
       `;
     }
 
@@ -648,8 +652,10 @@ function showResults(disciplineIndex, categoryIndex) {
 
   refreshResults();
 
-  // OBNOVENÍ KAŽDÝCH 5 SEKUND
-  refreshTimer = setInterval(refreshResults, 5000);
+  refreshTimer = setInterval(
+    refreshResults,
+    REFRESH_INTERVAL
+  );
 }
 
 showHome();
