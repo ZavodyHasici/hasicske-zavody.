@@ -1,3 +1,4 @@
+
 const disciplines = [
   {
     name: "Běh na 60 m",
@@ -74,8 +75,8 @@ let refreshVersion = 0;
 let loadingResults = false;
 let refreshTimer = null;
 
-// AUTOMATICKÁ AKTUALIZACE KAŽDÉ 3 SEKUNDY
-const REFRESH_INTERVAL = 3000;
+// AUTOMATICKÁ AKTUALIZACE KAŽDOU 1 SEKUNDU
+const REFRESH_INTERVAL = 1000;
 
 function stopAutoRefresh() {
   if (refreshTimer !== null) {
@@ -297,7 +298,6 @@ function extractResults(rows, type) {
       const team = row[3] || "";
       const time = row[6];
 
-      // Závodník se zobrazí po vyplnění jména nebo příjmení.
       if (
         !String(surname).trim() &&
         !String(firstName).trim()
@@ -323,7 +323,6 @@ function extractResults(rows, type) {
       const time = row[4];
       const rank = row[5] || "";
 
-      // Družstvo se zobrazí po vyplnění SDH.
       if (!String(team).trim()) return;
 
       item = {
@@ -343,7 +342,6 @@ function extractResults(rows, type) {
       const time = row[4];
       const rank = row[5] || "";
 
-      // Družstvo se zobrazí po vyplnění SDH.
       if (!String(team).trim()) return;
 
       item = {
@@ -664,7 +662,7 @@ function showResults(disciplineIndex, categoryIndex) {
 
   refreshResults();
 
-  // AUTOMATICKÁ AKTUALIZACE KAŽDÉ 3 SEKUNDY
+  // AUTOMATICKÁ AKTUALIZACE KAŽDOU 1 SEKUNDU
   refreshTimer = setInterval(
     refreshResults,
     REFRESH_INTERVAL
