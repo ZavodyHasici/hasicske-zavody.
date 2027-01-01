@@ -249,7 +249,10 @@ function formatTime(value) {
   if (
     value === null ||
     value === undefined ||
-    String(value).trim() === ""
+    String(value).trim() === "" ||
+    String(value).trim() === "0" ||
+    String(value).trim() === "0,00" ||
+    String(value).trim() === "0.00"
   ) {
     return "—";
   }
@@ -283,7 +286,8 @@ function extractResults(rows, type) {
       const team = row[3] || "";
       const time = row[6];
 
-      if (!surname && !firstName && !team) return;
+      // Běh: řádek zobrazit pouze po vyplnění jména nebo příjmení závodníka.
+      if (!String(surname).trim() && !String(firstName).trim()) return;
 
       item = {
         startNumber: String(startNumber),
@@ -303,7 +307,8 @@ function extractResults(rows, type) {
       const time = row[4];
       const rank = row[5] || "";
 
-      if (!team) return;
+      // Štafety a požární útok: řádek zobrazit až po vyplnění SDH.
+      if (!String(team).trim()) return;
 
       item = {
         startNumber: String(startNumber),
@@ -322,7 +327,8 @@ function extractResults(rows, type) {
       const time = row[4];
       const rank = row[5] || "";
 
-      if (!team) return;
+      // Štafety a požární útok: řádek zobrazit až po vyplnění SDH.
+      if (!String(team).trim()) return;
 
       item = {
         startNumber: String(startNumber),
