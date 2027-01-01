@@ -37,7 +37,7 @@ const disciplines = [
     type: "relay",
     categories: [
       { label: "Mladší", sheet: "Mladší" },
-      { label: "Starší", sheet: "Starší" }
+      { label: "Starší", gid: "1033865905" }
     ]
   },
   {
@@ -45,10 +45,10 @@ const disciplines = [
     spreadsheetId: "17KXWxpkSAMmmlkonYCD_Pbi5JCaTjyzwii5ycG8Z_VQ",
     type: "relay",
     categories: [
-      { label: "Dorostenky", sheet: "Dorostenky" },
-      { label: "Dorostenci", sheet: "Dorostenci" },
-      { label: "Ženy", sheet: "Ženy" },
-      { label: "Muži", sheet: "Muži" }
+      { label: "Dorostenky", gid: "737691171" },
+      { label: "Dorostenci", gid: "741297493" },
+      { label: "Ženy", gid: "625388883" },
+      { label: "Muži", gid: "1796258045" }
     ]
   },
   {
@@ -56,12 +56,12 @@ const disciplines = [
     spreadsheetId: "1VkFUjJFAo3lb678dii5EkTbKokOoaWL_7ALtxgj2fv8",
     type: "attack",
     categories: [
-      { label: "Mladší", sheet: "Mladší" },
-      { label: "Starší", sheet: "Starší" },
-      { label: "Dorostenky", sheet: "Dorostenky" },
-      { label: "Dorostenci", sheet: "Dorostenci" },
-      { label: "Ženy", sheet: "Ženy" },
-      { label: "Muži", sheet: "Muži" }
+      { label: "Mladší", gid: "882291488" },
+      { label: "Starší", gid: "1194002357" },
+      { label: "Dorostenky", gid: "733394651" },
+      { label: "Dorostenci", gid: "1350147373" },
+      { label: "Ženy", gid: "45287823" },
+      { label: "Muži", gid: "2121070266" }
     ]
   }
 ];
@@ -74,7 +74,8 @@ let refreshVersion = 0;
 let loadingResults = false;
 let refreshTimer = null;
 
-const REFRESH_INTERVAL = 5000;
+// AUTOMATICKÁ AKTUALIZACE KAŽDÉ 3 SEKUNDY
+const REFRESH_INTERVAL = 3000;
 
 function stopAutoRefresh() {
   if (refreshTimer !== null) {
@@ -181,7 +182,6 @@ async function loadGvizSheet(spreadsheetId, category) {
 
   url.searchParams.set("tqx", "out:json");
 
-  // Pokud je uveden gid, načte se konkrétní list podle jeho ID.
   if (category.gid !== undefined) {
     url.searchParams.set("gid", category.gid);
   } else {
@@ -221,7 +221,10 @@ async function loadGvizSheet(spreadsheetId, category) {
 
 async function loadSheet(spreadsheetId, category) {
   // Běh na 60 m používá CSV.
-  if (spreadsheetId === "1Fy6IJQg7VmU2mpLRCd9mEC9Yq9yQpSUSj80Ro2-Kef0") {
+  if (
+    spreadsheetId ===
+    "1Fy6IJQg7VmU2mpLRCd9mEC9Yq9yQpSUSj80Ro2-Kef0"
+  ) {
     return loadCsvSheet(spreadsheetId, category.gid);
   }
 
@@ -294,7 +297,11 @@ function extractResults(rows, type) {
       const team = row[3] || "";
       const time = row[6];
 
-      if (!String(surname).trim() && !String(firstName).trim()) {
+      // Závodník se zobrazí po vyplnění jména nebo příjmení.
+      if (
+        !String(surname).trim() &&
+        !String(firstName).trim()
+      ) {
         return;
       }
 
@@ -316,6 +323,7 @@ function extractResults(rows, type) {
       const time = row[4];
       const rank = row[5] || "";
 
+      // Družstvo se zobrazí po vyplnění SDH.
       if (!String(team).trim()) return;
 
       item = {
@@ -335,6 +343,7 @@ function extractResults(rows, type) {
       const time = row[4];
       const rank = row[5] || "";
 
+      // Družstvo se zobrazí po vyplnění SDH.
       if (!String(team).trim()) return;
 
       item = {
@@ -568,7 +577,10 @@ async function refreshResults() {
   const category = discipline.categories[categoryIndex];
 
   try {
-    const rows = await loadSheet(discipline.spreadsheetId, category);
+    const rows = await loadSheet(
+      discipline.spreadsheetId,
+      category
+    );
 
     if (
       version !== refreshVersion ||
@@ -652,6 +664,7 @@ function showResults(disciplineIndex, categoryIndex) {
 
   refreshResults();
 
+  // AUTOMATICKÁ AKTUALIZACE KAŽDÉ 3 SEKUNDY
   refreshTimer = setInterval(
     refreshResults,
     REFRESH_INTERVAL
